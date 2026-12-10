@@ -361,25 +361,29 @@ it('publishes a post', function () {
 });
 ```
 
-Pass a `TestAction` to say where the page draws the action. `table()` takes the row of a row action, which is a model, an array row with a `_key`, or the row's key. `bulk()` takes the records of a bulk action. `region()` names the declared region that draws the action:
+Pass a `TestAction` to say where the page draws the action. `table()` takes the row of a row action, which is a model, an array row with a `_key`, or the row's key. `bulk()` takes the records of a bulk action. `region()` names the declared region that draws the action. A class stands for the key it gives itself, so `TestAction::make(DeleteAction::class)` calls `delete`:
 
 ```php tests/Feature/PostTableTest.php
 namespace Tests\Feature;
 
 use App\Models\Post;
+use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Testing\TestAction;
 
-it('archives one post and then several', function () {
+it('deletes one post and then several', function () {
     $post = Post::factory()->create();
     $others = Post::factory()->count(2)->create();
 
-    $this->callAction('/posts', TestAction::make('archive')->table($post))
+    $this->callAction('/posts', TestAction::make(DeleteAction::class)->table($post))
         ->assertRedirect();
 
-    $this->callAction('/posts', TestAction::make('archive-all')->bulk($others))
+    $this->callAction('/posts', TestAction::make(DeleteBulkAction::class)->bulk($others))
         ->assertRedirect();
 });
 ```
+
+The same calls work on a resource's pages. Pass the url of the list, edit or view page, such as `/posts` or `/posts/1/edit`. The built-in `EditAction` takes its modal's data, and `DeleteAction`, `DeleteBulkAction` and `CreateAction` run as they do from the browser.
 
 The third argument is the data of the action's modal form. The form validates it with its own rules, so a failure comes back as session errors:
 
@@ -394,7 +398,41 @@ it('refuses an empty title', function () {
 
 The url may carry a query string. It rides the call, so a row is found under the search and filters you pass. An action the page does not draw, hides or disables for that row answers 404, as it does for the renderer.
 
-`callAction()` does not send a page form's state or an action's arguments. An action that reads `$get` sees an empty state, and the arguments are sealed to the page that drew them, so a test cannot forge them.
+### Other kinds of action
+
+These methods of `TestAction` reach the rest of the places an action is drawn:
+
+- `table()` with no record calls a table's header, toolbar or empty state action. Pass `sharesKey: true` when a page action of the same page has the same key, because the renderer marks such a table action and the call finds the page action first without the mark.
+- `outer()` takes the rows a table inside a row's modal sits under, outermost first. The call carries the key of every row on the way to the action, and answers 404 without them.
+- `fillForm()` posts the page form's state with the click, so a closure that reads `$get` sees it. Pass the form's `key()`, or the url it posts to, as the second argument.
+- `schemaComponent()` takes the name of a repeater or builder and the position of the item whose action you call. Pass the form's state, with the rows, through `fillForm()`.
+- `arguments()` hands the action its arguments. The call seals them to the url the page draws for the action, as the renderer does, so an action reads them as `$arguments`.
+
+A relation manager's own actions with a closure work in the region that draws the manager's table. Its built-in create, edit, delete and bulk actions post to the manager's own routes and not to the call route. Post to those routes as you would in any Laravel test.
+
+## Asserting an action
+
+Seven assertions on `SchemaAssertions` ask the drawn tree about an action. Pass the schema, a page or a response first, then the action's key or a `TestAction`: `assertActionExists()`, `assertActionDoesNotExist()`, `assertActionVisible()`, `assertActionHidden()`, `assertActionEnabled()` and `assertActionDisabled()`.
+
+Oriel leaves a hidden action out of a page's or a table's node. For those, `assertActionVisible()` is the same check as `assertActionExists()`, and `assertActionHidden()` is the same check as `assertActionDoesNotExist()`. A table draws its row actions once and marks the rows that hide or disable one, so pass `TestAction::make('fell')->table($post)` to ask a row. There `assertActionExists()` says the table has the action and `assertActionVisible()` says that row shows it. A disabled action is also visible, and a hidden one is not disabled:
+
+```php tests/Feature/PostPageTest.php
+namespace Tests\Feature;
+
+use App\Models\Post;
+use Oriel\Oriel\Testing\SchemaAssertions;
+use Oriel\Oriel\Testing\TestAction;
+
+it('lets only a draft be published', function () {
+    $draft = Post::factory()->create(['status' => 'draft']);
+    $live = Post::factory()->create(['status' => 'live']);
+
+    $response = $this->get('/posts', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1']);
+
+    SchemaAssertions::assertActionVisible($response, TestAction::make('publish')->table($draft));
+    SchemaAssertions::assertActionHidden($response, TestAction::make('publish')->table($live));
+});
+```
 
 ## Asserting a notification
 
@@ -458,10 +496,23 @@ Factories and tests can build realistic rich and markdown content with Faker. Se
 
 `TestAction`.
 
-- `make(string $key)` Names the action by its key.
-- `table(Model|array|string|int $record)` Names the row of a row action.
-- `bulk(iterable $records)` Names the records of a bulk action.
+- `make(string $key)` Names the action by its key, or by an action class.
+- `table(Model|array|string|int|null $record = null, bool $sharesKey = false)` Names a table's action and the row of a row action.
+- `bulk(iterable $records = [])` Names the records of a bulk action.
 - `region(string $region)` Names the declared region that draws the action.
+- `outer(array $records)` Names the rows a table inside a row's modal sits under.
+- `fillForm(array $state, ?string $form = null)` Posts the page form's state with the call.
+- `schemaComponent(string $field, int $item)` Names the repeater or builder item an action is drawn on.
+- `arguments(array $arguments)` Hands the action sealed arguments.
+
+`SchemaAssertions` action assertions. Each takes the schema, a page or a response, then `string|TestAction $action`.
+
+- `assertActionExists(...)` Asserts the action is in the tree.
+- `assertActionDoesNotExist(...)` Asserts it is not.
+- `assertActionVisible(...)` Asserts it is drawn, for a row that the row shows it.
+- `assertActionHidden(...)` Asserts it is not drawn, for a row that the row hides it.
+- `assertActionEnabled(...)` Asserts it is visible and not disabled.
+- `assertActionDisabled(...)` Asserts it is visible and disabled.
 
 `TestResponse` macros.
 
