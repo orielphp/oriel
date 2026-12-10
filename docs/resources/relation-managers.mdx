@@ -1,9 +1,9 @@
 ---
 title: "Relation managers"
-description: "Show and manage a record's related rows as a table on its own page: declaring a manager, the owner record, routes and authorization, placing it on a page or in a region, read-only managers, soft deletes and duplicates."
+description: "Manage a record's related rows in a table on its page: declare a relation manager, register its routes, authorize writes, place it, and handle soft deletes."
 ---
 
-A relation manager shows one record's related rows as a table on that record's page, with its own create, edit and delete actions. Reach for one when a project has tasks, an order has line items or a post has comments, and you want to manage them without leaving the parent.
+A relation manager shows one record's related rows as a table on that record's page, with its own create, edit and delete actions. You reach for one when a project has tasks, an order has line items or a post has comments, and you want to manage them without leaving the parent.
 
 ```php app/Resources/RelationManagers/TasksRelationManager.php
 use App\Http\Requests\StoreTaskRequest;
@@ -49,31 +49,31 @@ class TasksRelationManager extends RelationManager
   <img className="hidden dark:block" src="/images/resources/relation-managers/tasks-table-dark.png" alt="Tasks relation manager table with title and status badge columns" />
 </Frame>
 
-`table()` receives a table that is already scoped to the relationship and already carries its query string identity, so you declare columns and filters and nothing else. The manager draws no actions of its own and appears nowhere until you place it on a page, which the sections below cover.
+`table()` receives a table that is already scoped to the relationship and already carries its query string identity, so you declare only columns and filters. The manager draws no actions of its own and appears nowhere until you place it on a page, as the sections below describe.
 
-Every child is reached through its parent. A task id that belongs to a different project answers the same 404 as an id that does not exist, so a manager never confirms that somebody else's record exists. The same holds for writes: a `project_id` in a submitted payload is ignored, because the relationship sets the foreign key.
+Every child is reached through its parent. A task id that belongs to a different project answers the same 404 as an id that does not exist, so a manager never confirms that somebody else's record exists. The same holds for writes. Oriel ignores a `project_id` in a submitted payload, because the relationship sets the foreign key.
 
 ## Choosing the relationship
 
-`$relationship` names a method on the parent model. A manager supports `HasMany`, `MorphMany`, `BelongsToMany` and `MorphToMany`, and any other type throws an `InvalidArgumentException` that names the supported set. Use a [select](/forms/select) with `relationship()` for a `BelongsTo`, `HasOne` or `MorphOne`.
+`$relationship` names a method on the parent model. A manager supports `HasMany`, `MorphMany`, `BelongsToMany` and `MorphToMany`, and any other type throws an `InvalidArgumentException` that names the supported set. For a `BelongsTo`, `HasOne` or `MorphOne`, use a [select](/forms/select) with `relationship()` instead.
 
 A `HasMany` or `MorphMany` manager creates, edits and deletes its rows, and can associate and dissociate existing ones. A `BelongsToMany` or `MorphToMany` manager can also attach and detach through the pivot table, which [Attaching and associating](/resources/relation-managers/attaching) covers.
 
-A manager is lazy loaded by default, as in Filament: it paints its table without rows and fetches them on a second request once the table scrolls into view, through the table's [deferred loading](/tables/deferred-loading) with `whenVisible: true`. A manager that sets `protected static ?bool $isLazyLoaded = false;` (v5's name, `isLazyLoaded()` reads it) draws its rows with the page.
+A manager is lazy loaded by default. It paints its table without rows and fetches them on a second request once the table scrolls into view, through the table's [deferred loading](/tables/deferred-loading) with `whenVisible: true`. If you would like the rows to draw with the page, set `protected static ?bool $isLazyLoaded = false;`. `isLazyLoaded()` reads it.
 
-A manager draws tabs above its table from `getTabs()`, as a list page does: return `Tab` instances keyed by their URL value, a `null` key for the unscoped tab, each `query()` narrowing the table. `getDefaultActiveTab()` picks the opening tab (the first key by default). Both read `$this->getOwnerRecord()`. A `lazyLoadedBadge()` is answered by the manager's own tab badges route, which `routes()` binds.
+A manager draws tabs above its table from `getTabs()`, as a [list page](/resources/listing#adding-tabs) does. Return `Tab` instances keyed by their URL value, with a `null` key for the unscoped tab. Each `query()` narrows the table. `getDefaultActiveTab()` picks the opening tab, which is the first key by default. Both read `$this->getOwnerRecord()`. The manager's own tab badges route, which `routes()` binds, answers a `lazyLoadedBadge()`.
 
-A `HasManyThrough` or `HasOneThrough` manager creates, edits and deletes its rows, as a customer's payments reached through their orders. It cannot attach or associate, and `attachAction()` and `associateAction()` throw. The form supplies the intermediate key (the payment's `order_id`), and every create and update is checked to leave the row reachable through the owner: an `order_id` of another customer's order is refused with a validation error on that field and nothing is saved.
+A `HasManyThrough` or `HasOneThrough` manager creates, edits and deletes its rows, such as a customer's payments reached through their orders. It cannot attach or associate, and `attachAction()` and `associateAction()` throw. The form supplies the intermediate key, such as the payment's `order_id`. Oriel checks every create and update to leave the row reachable through the owner. An `order_id` of another customer's order is refused with a validation error on that field, and nothing is saved.
 
 ## Validating the form
 
-`form()` builds the create and edit modals and is optional: return the form untouched when the rows are edited some other way. Validation belongs to your own form requests, as it does on a [resource](/resources/creating-and-editing). `$storeRequest` and `$updateRequest` are both required, and `routes()` throws as soon as either is missing.
+`form()` builds the create and edit modals and is optional. Return the form untouched when the rows are edited some other way. Validation belongs to your own form requests, as it does on a [resource](/resources/creating-and-editing). `$storeRequest` and `$updateRequest` are both required, and `routes()` throws as soon as either is missing.
 
 The store route validates under the `create` operation and the update route under `edit`, so a field with `visibleOn(Operation::Create)` shows only in the create modal. A live field's validation request to either route is answered without writing anything.
 
 ## Reading the owner record
 
-The manager Oriel builds for `table()` and `form()` knows the record it hangs from. Read it with `getOwnerRecord()`.
+The manager Oriel builds for `table()` and `form()` knows the record it hangs from. You may read it using the `getOwnerRecord()` method:
 
 ```php app/Resources/RelationManagers/TasksRelationManager.php
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -97,7 +97,7 @@ class TasksRelationManager extends RelationManager
 
 An instance you create with `new` has no owner, and `getOwnerRecord()` throws a `LogicException` saying so. Build a manager through `getTable($parent)` instead.
 
-The hooks that run around a write are static, so they have no instance. Read the owner inside them with `static::writeOwner()`, which holds the owner only while the store or update route is writing. Anywhere else it throws a `LogicException`.
+The hooks that run around a write are static, so they have no instance. Inside them, read the owner with `static::writeOwner()`. It holds the owner only while the store or update route is writing, and throws a `LogicException` anywhere else:
 
 ```php app/Resources/RelationManagers/TasksRelationManager.php
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -115,11 +115,11 @@ class TasksRelationManager extends RelationManager
 }
 ```
 
-`mutateFormDataBeforeCreate()`, `mutateFormDataBeforeSave()` and `handleRecordUpdate()` work this way. `handleRecordCreation($parent, $data)` receives the owner as an argument. As on a resource page, a repeater row claiming a record the relation does not hold is refused before any hook runs, and the write and the form's relationship saves run in one database transaction.
+`mutateFormDataBeforeCreate()`, `mutateFormDataBeforeSave()` and `handleRecordUpdate()` work this way. `handleRecordCreation($parent, $data)` receives the owner as an argument. As on a resource page, Oriel refuses a repeater row that claims a record the relation does not hold before any hook runs. The write and the form's relationship saves run in one database transaction.
 
 ## Registering the routes
 
-Call `routes()` from your routes file with the parent resource. The manager registers the endpoints its modals and actions post to, all under the parent's path.
+Call `routes()` from your routes file with the parent resource. The manager registers the endpoints its modals and actions post to, all under the parent's path:
 
 ```php
 // routes/web.php
@@ -133,7 +133,7 @@ Route::middleware('web')->group(function () {
 });
 ```
 
-The second argument is the path prefix. It defaults to the prefix the resource registered under, so register the resource first and the manager follows its path. Route names always key on the resource slug, so they do not move when the prefix does.
+The second argument is the path prefix. It defaults to the prefix the resource registered under, so register the resource first, and the manager follows its path. Route names always key on the resource slug, so they do not move when the prefix does.
 
 | Method | Path | Name |
 | --- | --- | --- |
@@ -144,9 +144,11 @@ The second argument is the path prefix. It defaults to the prefix the resource r
 | PUT | `oriel-projects/{record}/tasks/{child}` | `projects.tasks.update` |
 | DELETE | `oriel-projects/{record}/tasks/{child}` | `projects.tasks.destroy` |
 
-`record` is the parent and `child` is the related row. Both names are reserved on these routes. The GET on a child feeds an edit modal's `prefill()`, and the options route serves the searchable selects of the manager's `form()`, those of the modals of its table's header, toolbar and row actions, and the searchable relationship filters and record pickers of its table. A `BelongsToMany` manager also gets the attach family and a `HasMany` manager the associate family, and a related model that soft deletes gets four more. Each export and import action on the manager's table also has its own route.
+`record` is the parent and `child` is the related row. Both names are reserved on these routes. The GET on a child feeds an edit modal's `prefill()`. The options route serves the searchable selects of the manager's `form()`, those of the modals of its table's header, toolbar and row actions, and the searchable relationship filters and record pickers of its table.
 
-Every route is bound whether or not an action points at it. Pass `except` to leave unbound the ones you draw no action for: `store`, `update`, `destroy`, `bulkDestroy`, `attach`, `detach`, `bulkDetach`, `attachable`, `associate`, `dissociate`, `bulkDissociate`, `associatable`, `restore`, `forceDelete`, `bulkRestore` and `bulkForceDelete`. A name from the family your relationship does not use is ignored, and an unknown name throws at registration. A manager that leaves out `store` and `update`, such as one that only attaches, declares neither `$storeRequest` nor `$updateRequest`.
+A `BelongsToMany` manager also gets the attach family, and a `HasMany` manager gets the associate family. A related model that soft deletes gets four more. Each export and import action on the manager's table also has its own route.
+
+Oriel binds every route whether or not an action points at it. To leave unbound the routes you draw no action for, pass `except`. It accepts `store`, `update`, `destroy`, `bulkDestroy`, `attach`, `detach`, `bulkDetach`, `attachable`, `associate`, `dissociate`, `bulkDissociate`, `associatable`, `restore`, `forceDelete`, `bulkRestore` and `bulkForceDelete`. A name from the family your relationship does not use is ignored, and an unknown name throws at registration. A manager that leaves out `store` and `update`, such as one that only attaches, declares neither `$storeRequest` nor `$updateRequest`:
 
 ```php
 // routes/web.php
@@ -161,11 +163,11 @@ Route::middleware('web')->group(function () {
 
 ### Registering a manager on a nested resource
 
-A manager can sit on the pages of a [nested resource](/resources/nested)'s child. Register it with the child resource, as for any owner. Its routes default to the prefix the owner registered under, so they carry one parameter per ancestor, such as `projects/{project}/tasks/{record}/order-lines`. An explicit prefix must carry every ancestor's parameter or registration throws. The owner resolves under its parent chain first, so a task under another project is a 404 on every manager route.
+A manager can sit on the pages of a [nested resource](/resources/nested)'s child. Register it with the child resource, as for any owner. Its routes default to the prefix the owner registered under, so they carry one parameter per ancestor, such as `projects/{project}/tasks/{record}/order-lines`. An explicit prefix must carry every ancestor's parameter, or registration throws. The owner resolves under its parent chain first, so a task under another project is a 404 on every manager route.
 
 ### Redirecting after a write
 
-A write redirects back to the page it was sent from when that is the owner's view page, edit page or [related records page](/resources/sub-navigation#a-page-for-a-relationship), keeping its query, and otherwise to the owner's edit page, else its view page, else its index. Override `getRedirectUrl()` when the manager sits on another page, such as a user whose owned projects are shown on a page of their own.
+A write redirects back to the page it was sent from when that is the owner's view page, edit page or [related records page](/resources/sub-navigation#a-page-for-a-relationship), keeping its query. Otherwise it redirects to the owner's edit page, then its view page, then its index. If the manager sits on another page, such as a user whose owned projects are shown on a page of their own, override `getRedirectUrl()`:
 
 ```php app/Resources/RelationManagers/OwnedProjectsRelationManager.php
 use Illuminate\Database\Eloquent\Model;
@@ -184,9 +186,9 @@ class OwnedProjectsRelationManager extends RelationManager
 
 ## Authorizing the routes
 
-Every manager route first asks the owner resource's model for `viewAny`, as every route of the resource does, and answers 403 when it refuses, before the owner record is looked up. See [authorization](/resources/authorization-and-tenancy#guarding-pages-and-routes). The checks below come after it.
+Every manager route first asks the owner resource's model for `viewAny`, as every route of the resource does. It answers 403 when the policy refuses, before the owner record is looked up. See [authorization](/resources/authorization-and-tenancy#guarding-pages-and-routes). The checks below come after it.
 
-Write routes ask the related model's policy before they write, after the parent resolves and after the parent's own `update` ability allows. A model with no policy, or a policy without the method, allows the request.
+Write routes ask the related model's policy before they write, after the parent resolves and after the parent's own `update` ability allows. A model with no policy, or a policy without the method, allows the request:
 
 | Route | Policy method | Arguments |
 | --- | --- | --- |
@@ -203,30 +205,30 @@ Write routes ask the related model's policy before they write, after the parent 
 
 The parent and the child resolve through the parent first, so a row outside the relation never reaches the policy. `update` and `destroy` answer 404 for it, and `detach` and `dissociate` redirect without changing anything.
 
-A row route also honours what the row draws. When the manager's table has a row action that sends to the route, an update, delete, detach, dissociate, restore or force delete is refused with a 403 for a row on which every such action is hidden or disabled, by its own `hidden()`, `visible()` or `disabled()` closure or by a group hidden for the row. The prefill read an edit modal fetches its row from is refused the same way when every row action prefilling from it is hidden or disabled for the row. A route no row action sends to is left to the policy.
+A row route also honors what the row draws. When the manager's table has a row action that sends to the route, Oriel refuses an update, delete, detach, dissociate, restore or force delete with a 403 for a row on which every such action is hidden or disabled. That covers an action's own `hidden()`, `visible()` or `disabled()` closure and a group hidden for the row. The prefill read an edit modal fetches its row from is refused the same way when every row action prefilling from it is hidden or disabled for the row. A route no row action sends to is left to the policy.
 
 A bulk route asks its `Any` ability once and never asks about each selected record. To refuse one record inside a bulk delete, scope the manager's table so the record is not selectable.
 
-A bulk delete, restore and force delete act on one selected record at a time, as Filament's do, so the related model's events and observers fire for each, and a `deleting` event that returns `false` keeps that record. The toast then says how many were processed ("Processed 2 of 3 records"), or that none could be, and a kept record stays selected. The cost is one query per record where a single `delete()` was one query in all.
+A bulk delete, restore and force delete act on one selected record at a time. The related model's events and observers fire for each, and a `deleting` event that returns `false` keeps that record. The toast then says how many were processed, such as "Processed 2 of 3 records", or that none could be, and a kept record stays selected. The cost is one query per record, where a single `delete()` was one query in all.
 
-Reads ask the related model's policy too, and a refusal answers 404, the same as a row outside the scope.
+Reads ask the related model's policy too, and a refusal answers 404, the same as a row outside the scope:
 
 | Route | Policy method | Arguments |
 | --- | --- | --- |
 | the options route, an export submit, an import example | `viewAny` | the user |
 | the prefill read of one child | `viewAny`, then `view` | the user, then the user and the child |
 
-The attach and associate pickers are not reads. They ask what the write they feed asks, and answer 403 unless the parent is writable, the policy's `attach` (pivot managers) or `associate` (foreign key managers) allows it and the table draws that action, so a reader who may not attach lists no titles. A write never asks the related model's `viewAny`, because it asks its own ability. `canViewAny($parent)` and `canView($parent, $record)` give you the same two answers, so you can hide a region or a row action with them.
+The attach and associate pickers are not reads. They ask what the write they feed asks. They answer 403 unless the parent is writable, the policy's `attach` (pivot managers) or `associate` (foreign key managers) allows it and the table draws that action. A reader who may not attach lists no titles. A write never asks the related model's `viewAny`, because it asks its own ability. `canViewAny($parent)` and `canView($parent, $record)` give you the same two answers, so you can hide a region or a row action with them.
 
-Override `authorizeMutation(Model $parent, string $ability, ?Model $record = null)` on a manager to answer differently, or give it an empty body to opt the manager out. `authorizeView()` is the matching hook for reads.
+To answer differently, override `authorizeMutation(Model $parent, string $ability, ?Model $record = null)` on a manager, or give it an empty body to opt the manager out. `authorizeView()` is the matching hook for reads.
 
-The manager's action factories hide where their route would refuse: while the parent's `update` is refused, and where `authorizeMutation()` refuses the action's own ability, asked per row for a row action. An override of `authorizeMutation()` reaches the buttons too. An action you build by hand is refused when clicked, not hidden.
+The manager's action factories hide where their route would refuse. They hide while the parent's `update` is refused, and where `authorizeMutation()` refuses the action's own ability, asked per row for a row action. An override of `authorizeMutation()` reaches the buttons too. An action you build by hand is refused when clicked, not hidden.
 
 On a `BelongsToMany` manager, bulk delete deletes the related model itself. Pivot rows that other owners hold for those models stay behind unless your database cascades them.
 
 ## Placing a manager on the edit page
 
-A manager is placed by you. `getTable()` takes the owner and returns the manager's table, with the actions its `table()` declares. Put that table anywhere a page's content takes a component, such as a [section](/schemas/section), a [tab](/schemas/tabs) or a [grid](/schemas/grid) column.
+You place a manager yourself. `getTable()` takes the owner and returns the manager's table, with the actions its `table()` declares. Put that table anywhere a page's content takes a component, such as a [section](/schemas/section), a [tab](/schemas/tabs) or a [grid](/schemas/grid) column:
 
 ```php app/Resources/Pages/EditProject.php
 use App\Models\Project;
@@ -263,15 +265,13 @@ class EditProject extends EditRecord
 ```
 
 
-Register the page in the resource's `getPages()` so it replaces the shipped edit page. A manager you declare but never place renders nothing.
-
-Paging, sorting, searching or filtering the table is a visit that re-fetches the page, and it keeps whatever you have typed into the form above it.
+Register the page in the resource's `getPages()` so it replaces the shipped edit page. A manager you declare but never place renders nothing. Paging, sorting, searching or filtering the table is a visit that re-fetches the page, and it keeps whatever you have typed into the form above it.
 
 ## Reloading a manager on its own
 
-Place the manager in a region and a page, sort or filter of its table reloads that table alone. The form above it is not rebuilt on the server, so unsaved edits stay. Pages and regions have their own page, and a manager needs two things from them.
+If you place the manager in a [region](/pages/regions), a page, sort or filter of its table reloads that table alone. The server does not rebuild the form above it, so unsaved edits stay. A manager needs two things from regions.
 
-`content()` holds a `Region` placeholder, and the page's `regions()` method returns the table under the same name. A manager's table carries a query string identity, and a region's name must equal it. Take both from `getQueryStringIdentifier()` so they cannot drift.
+`content()` holds a `Region` placeholder, and the page's `regions()` method returns the table under the same name. A manager's table carries a query string identity, and a region's name must equal it. Take both from `getQueryStringIdentifier()` so they cannot drift:
 
 ```php app/Resources/Pages/EditProject.php
 use App\Models\Project;
@@ -320,13 +320,13 @@ class EditProject extends EditRecord
 }
 ```
 
-The closure returns a flat list of components, here the one table. A region's table must declare the region's name as its identity, and no other table on the page may use that name, or the page refuses to serialize.
+The closure returns a flat list of components, here the one table. A region's table must declare the region's name as its identity. If another table on the page uses that name, the page refuses to serialize.
 
-The identifier is the manager's slug, the relationship name in kebab case, so a `workItems` relationship nests its state under `work-items[...]` in the URL and names the region `work-items`.
+The identifier is the manager's slug, the relationship name in kebab case. A `workItems` relationship nests its state under `work-items[...]` in the URL and names the region `work-items`.
 
 ## Adding actions
 
-A manager declares its actions in `table()`, as v5's does. `table()` runs on an instance bound to the owner, so `getOwnerRecord()` gives the owner the action URLs need.
+A manager declares its actions in `table()`. `table()` runs on an instance bound to the owner, so `getOwnerRecord()` gives the owner the action URLs need:
 
 ```php app/Resources/RelationManagers/TasksRelationManager.php
 use App\Resources\ProjectResource;
@@ -367,25 +367,29 @@ class TasksRelationManager extends RelationManager
 }
 ```
 
-`for($parent)` binds the manager to one owner, so each URL and action factory drops the `($resource, $parent)` pair the static of the same name takes. The resource defaults to the one the manager's routes registered under; pass it, as here, when the manager is registered under more than one.
+`for($parent)` binds the manager to one owner, so each URL and action factory drops the `($resource, $parent)` pair that the static of the same name takes. The resource defaults to the one the manager's routes registered under. Pass it, as here, when the manager is registered under more than one.
 
-`createAction()` and `editAction()` open a modal of the manager's `form()`, named by `$modelLabel` ("New task", "Edit task"). The edit modal is prefilled from the row. The create modal has a second submit, Create & create another, that keeps it open for the next row; `createAction(another: false)` leaves it out. Both throw a `LogicException` when `form()` declares no fields. `deleteAction()` confirms with "Delete task" and deletes one row, and `deleteBulkAction()` confirms with "Delete selected tasks" and deletes the selection, resolved against this relation.
+`createAction()` and `editAction()` open a modal of the manager's `form()`, named by `$modelLabel`, such as "New task" and "Edit task". The edit modal is prefilled from the row. The create modal has a second submit, Create & create another, that keeps it open for the next row. `createAction(another: false)` leaves it out. Both throw a `LogicException` when `form()` declares no fields. `deleteAction()` confirms with "Delete task" and deletes one row. `deleteBulkAction()` confirms with "Delete selected tasks" and deletes the selection, resolved against this relation.
 
-The GET the edit modal prefills from answers with only the fields that modal draws, as v5's form state holds only its form's fields. To find the modal, the route builds `getTable($parent)`, the same table the page draws, and looks for the row action whose `prefill()` fetches it. The write routes, the options searches, the call route and the mount pass read that table too, so a page and its server checks cannot drift apart.
+The GET the edit modal prefills from answers with only the fields that modal draws. To find the modal, the route builds `getTable($parent)`, the same table the page draws, and looks for the row action whose `prefill()` fetches it. The write routes, the options searches, the call route and the mount pass read that table too, so a page and its server checks cannot drift apart.
 
-The cut keeps each drawn field's top-level key, so a field named `meta.note` keeps all of `meta`. A relation container's fields keep their full names, such as `profile.bio`, since its state is read under them. A hidden field is kept, because whether it shows can turn on state the read does not have. Fields of an action drawn inside the modal post elsewhere and are left out. Two row actions prefilling from the same route answer with both their fields. When no row action prefills from the route, it answers as it did before, with every attribute the model does not hide.
+The cut keeps each drawn field's top-level key, so a field named `meta.note` keeps all of `meta`. A relation container's fields keep their full names, such as `profile.bio`, because its state is read under them. A hidden field is kept, because whether it shows can turn on state the read does not have. Fields of an action drawn inside the modal post elsewhere and are left out. Two row actions prefilling from the same route answer with both their fields. When no row action prefills from the route, it answers with every attribute the model does not hide.
 
-Three cases get no signal. A page that adds a prefilling action to the table outside `table()` keeps the old read, every attribute the model does not hide, because the route cannot see that action. A `prefill()` given a closure is not resolved, so its modal adds nothing to the union, and when it is the only one the read answers with every attribute. A prefilling modal that draws no field answers with nothing, an empty JSON array (`[]`).
+Three cases give the route no signal:
+
+- A page that adds a prefilling action to the table outside `table()` keeps the full read, because the route cannot see that action.
+- A `prefill()` given a closure is not resolved, so its modal adds nothing to the union. When it is the only one, the read answers with every attribute.
+- A prefilling modal that draws no field answers with nothing, an empty JSON array (`[]`).
 
 For an action of another shape, point it at a route with `getUrl()`, which leaves the child as the `{key}` placeholder that a row action fills per row. The action names are `store`, `show`, `update`, `destroy`, `bulkDestroy`, the soft-delete and attach families, `export` and `import`. [Row actions](/tables/actions/row), [bulk actions](/tables/actions/bulk) and [actions](/actions/overview) explain the pieces.
 
-An export action posts to `getUrl('export')`, passing the action's key as the second argument when the table has more than one, and exports this parent's rows. An import action posts to `getUrl('import')`. Exports and imports have their own pages. A nested resource's managers have no import route.
+An export action posts to `getUrl('export')`, and passes the action's key as the second argument when the table has more than one. It exports this parent's rows. An import action posts to `getUrl('import')`. See [exports](/advanced/exports) and [imports](/advanced/imports). A nested resource's managers have no import route.
 
-The attach, detach, associate, dissociate and soft-delete actions are not built by hand. The manager creates them because each needs a route and, for a picker, an options source. See [Attaching and associating](/resources/relation-managers/attaching) and the soft-delete section below.
+You do not build the attach, detach, associate, dissociate and soft-delete actions by hand. The manager creates them, because each needs a route and, for a picker, an options source. See [attaching and associating](/resources/relation-managers/attaching) and the soft-delete section below.
 
 ## Viewing a row in a modal
 
-`viewAction()` draws a View row action whose read only modal shows the row through the manager's `infolist()`, with a Close control and nothing to submit, for a row the `view` policy allows. A manager defaults its record action to it, so a click on the row opens it.
+`viewAction()` draws a View row action for a row the `view` policy allows. Its read only modal shows the row through the manager's `infolist()`, with a Close control and nothing to submit. A manager defaults its record action to it, so a click on the row opens it:
 
 ```php app/Resources/RelationManagers/CommentsRelationManager.php
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -421,7 +425,7 @@ class CommentsRelationManager extends RelationManager
 
 ## Making a manager read-only
 
-A manager with no actions declared is read-only. It still sorts, searches, filters and pages, because reading is what read-only leaves alone. On a view page, call `relationTable()` to draw the manager's table read only, as Filament draws a manager on a view page: no reorder toggle, and every write action the manager's own factories return in `table()` (`createAction()`, `editAction()`, `deleteAction()` and the rest) is hidden. `viewAction()` stays, since viewing is a read.
+A manager with no actions declared is read-only. It still sorts, searches, filters and pages, because read-only leaves reading alone. On a view page, call `relationTable()` to draw the manager's table read only. It has no reorder toggle, and Oriel hides every write action that the manager's own factories return in `table()`, such as `createAction()`, `editAction()` and `deleteAction()`. `viewAction()` stays, because viewing is a read:
 
 ```php app/Resources/Pages/ViewProject.php
 use App\Resources\RelationManagers\TasksRelationManager;
@@ -448,7 +452,7 @@ class ViewProject extends ViewRecord
 }
 ```
 
-Inside `table()`, `static::isReadOnly()` answers true while a page draws the manager read only, as v5's `$this->isReadOnly()` does, so a write the factories do not build, such as an editable column or an action you build by hand, can be left out there:
+Inside `table()`, `static::isReadOnly()` answers true while a page draws the manager read only. You may use it to leave out a write that the factories do not build, such as an editable column or an action you build by hand:
 
 ```php app/Resources/RelationManagers/TasksRelationManager.php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -466,7 +470,7 @@ use Oriel\Oriel\Schema\Components\Table;
 
 This refuses nothing on the server. The write routes stay open for the edit page, because they cannot tell which page asked. An action you build by hand is not hidden unless `table()` leaves it out.
 
-To lock a manager everywhere, set `$readOnly` or override `isReadOnly()`.
+To lock a manager everywhere, set `$readOnly` or override `isReadOnly()`:
 
 ```php app/Resources/RelationManagers/TasksRelationManager.php
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -479,11 +483,11 @@ class TasksRelationManager extends RelationManager
 }
 ```
 
-Every write route then answers 403 after the parent resolves and before the related model's policy is asked, and nothing is written. The routes covered are store, update, destroy, the attach, associate and soft-delete families, their bulk forms, and the import submit and upload. The manager's own action factories (`createAction()`, `editAction()`, `deleteAction()`, `attachAction()`, `detachAction()`, `associateAction()`, `dissociateAction()`, their bulk forms and the four soft-delete ones) return hidden actions, and the table draws no reorder toggle. Reads stay open, and so does an export submit. An action you build by hand is refused when clicked, not hidden.
+Every write route then answers 403 after the parent resolves and before the related model's policy is asked, and nothing is written. The routes covered are store, update, destroy, the attach, associate and soft-delete families, their bulk forms, and the import submit and upload. The manager's own action factories return hidden actions, and the table draws no reorder toggle. Reads stay open, and so does an export submit. An action you build by hand is refused when clicked, not hidden.
 
 ### Where a manager may write
 
-A manager's write routes name no page, so the resource decides: they answer 403, before anything is written, unless the resource declares an edit page (v5 makes a manager on a view page read only, and its Livewire snapshot names the page) or a [related records page](/resources/sub-navigation#a-page-for-a-relationship) that names this manager. A resource with only index and view pages therefore leaves its managers read only. The write also asks `canAccess()` of those pages, before the owner is looked up: it answers 403 when none of the pages that may host it allows access, so an edit page whose `canAccess()` returns `false` refuses the manager's writes too, while a related records page that names the manager and allows access is enough to host them. A manager drawn on a custom page of such a resource, which is meant to write, sets the opt-in:
+A manager's write routes name no page, so the resource decides. They answer 403, before anything is written, unless the resource declares an edit page or a [related records page](/resources/sub-navigation#a-page-for-a-relationship) that names this manager. A resource with only index and view pages leaves its managers read only. The write also asks `canAccess()` of those pages, before the owner is looked up. It answers 403 when none of the pages that may host it allows access. An edit page whose `canAccess()` returns `false` refuses the manager's writes too, while a related records page that names the manager and allows access is enough to host them. If you draw a manager on a custom page of such a resource and mean it to write, set the opt-in:
 
 ```php app/Resources/RelationManagers/TasksRelationManager.php
 class TasksRelationManager extends RelationManager
@@ -494,11 +498,11 @@ class TasksRelationManager extends RelationManager
 }
 ```
 
-A write then redirects to the page it was sent from, else the owner's view page, else its index. Only a manager you drew on a page of your own needs this, and a resource with an edit page never does.
+A write then redirects to the page it was sent from, then the owner's view page, then its index. Only a manager you drew on a page of your own needs this. A resource with an edit page never does.
 
 ## Naming the table
 
-A manager's title is always the table's heading. Declare `$title`, `$modelLabel` and `$pluralModelLabel` to change the words the manager uses.
+A manager's title is always the table's heading. To change the words the manager uses, declare `$title`, `$modelLabel` and `$pluralModelLabel`:
 
 ```php app/Resources/RelationManagers/WorkItemsRelationManager.php
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -517,18 +521,18 @@ class WorkItemsRelationManager extends RelationManager
 
 - `$title` is the table's heading. With none declared it is the relationship name as a headline, so `workItems` heads the table "Work Items". A `heading()` you set in `table()` wins, and `heading(null)` there draws no heading.
 - `$pluralModelLabel` names the empty state ("No work items") and the bulk notifications ("Deleted 2 work items", singular for one). Without a declared label the empty state names the model label made plural ("No tasks") and the notifications count "records".
-- `$modelLabel` words the create, edit, attach and associate actions ("New work item", "Edit work item"). The create, attach and associate modal headings, and the bulk headings, name it in title case ("Create Work Item", "Delete selected Work Items"), as Filament does. It defaults to the lowercased headline of the relationship's singular, such as "work item".
+- `$modelLabel` words the create, edit, attach and associate actions, such as "New work item" and "Edit work item". The create, attach and associate modal headings, and the bulk headings, name it in title case, such as "Create Work Item" and "Delete selected Work Items". It defaults to the lowercased headline of the relationship's singular, such as "work item".
 - `$recordLabel` is deprecated. It still words the actions when `$modelLabel` is not declared, but never the empty state or the notifications, so declare `$modelLabel` instead.
 
 ## Showing several tables on one page
 
-A page with a manager has at least two tables that want URL state, the parent's and the manager's. A manager nests its table's state under its query string identifier, which is the relationship name, so the two never share a key. A filtered, sorted manager table is a link you can send: `/oriel-projects/1/edit?tasks[sort]=-due_date&tasks[page]=2`.
+A page with a manager has at least two tables that want URL state, the parent's and the manager's. A manager nests its table's state under its query string identifier, which is the relationship name, so the two never share a key. A filtered, sorted manager table is a link you can send, such as `/oriel-projects/1/edit?tasks[sort]=-due_date&tasks[page]=2`.
 
 A table with an identifier reads only its own namespace, so a bare `?sort=` in the URL does not reach it. Stored column preferences follow the table, not the page. [Showing several tables on one page](/tables/overview#showing-several-tables-on-one-page) covers `queryStringIdentifier()` for tables that are not managers. A page that serializes two tables without identifiers throws, naming both.
 
 ## Allowing the same record twice
 
-By default a related record appears once. Set `$allowsDuplicates` on a `BelongsToMany` or `MorphToMany` manager to let the same record be attached more than once.
+By default, a related record appears once. To let the same record be attached more than once, set `$allowsDuplicates` on a `BelongsToMany` or `MorphToMany` manager:
 
 ```php app/Resources/RelationManagers/TagsRelationManager.php
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -541,7 +545,7 @@ class TagsRelationManager extends RelationManager
 }
 ```
 
-A row is then a pivot row, keyed by the pivot table's own key, which keeps selection and detach unambiguous.
+A row is then a pivot row, keyed by the pivot table's own key, which keeps selection and detach unambiguous:
 
 - The pivot table needs a primary key of its own. Add `id()` to its migration.
 - A row action's `{key}` is the pivot key, so detach removes exactly the row that was clicked and leaves the other copy alone.
@@ -551,7 +555,7 @@ A pivot column still reads as `pivot.role` in a table column. The attach picker 
 
 ## Restoring and force deleting
 
-A manager whose related model uses `SoftDeletes` can restore and permanently delete its rows, one at a time or in bulk. The manager's `routes()` binds four more routes for it, and a related model without the trait gets none of them.
+A manager whose related model uses `SoftDeletes` can restore and permanently delete its rows, one at a time or in bulk. The manager's `routes()` binds four more routes for it. A related model without the trait gets none of them:
 
 | Method | Path | Name | Policy method |
 | --- | --- | --- | --- |
@@ -560,7 +564,7 @@ A manager whose related model uses `SoftDeletes` can restore and permanently del
 | PUT | `{slug}/{record}/{relationship}/bulk-restore` | `.bulkRestore` | `restoreAny` |
 | DELETE | `{slug}/{record}/{relationship}/bulk-force-delete` | `.bulkForceDelete` | `forceDeleteAny` |
 
-A trashed row is reachable only once the manager opts into resolving trashed rows, with `recordRouteBindingWithoutScopes()`, and only through its own owner. The table needs a `TrashedFilter` so a trashed row is on screen to act on, and the bulk routes need that filter to select one.
+A trashed row is reachable only once the manager opts into resolving trashed rows with `recordRouteBindingWithoutScopes()`, and only through its own owner. The table needs a `TrashedFilter` so a trashed row is on screen to act on, and the bulk routes need that filter to select one:
 
 ```php app/Resources/RelationManagers/OwnedProjectsRelationManager.php
 use App\Resources\UserResource;
@@ -602,13 +606,19 @@ class OwnedProjectsRelationManager extends RelationManager
 }
 ```
 
-`deleteAction()`, `restoreAction()`, `forceDeleteAction()`, `restoreBulkAction()` and `forceDeleteBulkAction()` are the prebuilt actions pointed at this parent's routes, and a restore shows only on a trashed row. Only a trashed row can be restored or permanently deleted: a live row answers 404, and in a bulk write it counts as a failure and is left alone. A bulk selection that could only be partly processed says so in its notification. The single row routes (delete, restore, force delete, detach and dissociate) answer with the drawn action's own outcome: its `successNotificationTitle()` or `successNotification()` (`successNotification(null)` sends nothing) is the toast and its `successRedirectUrl()` is where the reader lands, and their closures receive `$record`. A delete, restore or force delete whose write did not take effect (a model event that answers `false`, for one) does not say it did: it sends the action's `failureNotification()` or `failureNotificationTitle()` when one carries a title, as v5 does, follows its `failureRedirectUrl()` and otherwise returns to the page the write came from. An action that sets none sends the fixed "Deleted", "Restored", "Deleted permanently", "Detached" or "Dissociated" and returns to the owner's page, as before, since a preset's own default title is not an override. A hidden or disabled action is refused before any of this is read. The bulk routes run the manager's own write and send their own notification, so a preset's `using()`, `successNotificationTitle()`, `failureNotification()` and `authorizeIndividualRecords()` do not apply to them, and `using()` does not apply to the single routes either (the six lifecycle hooks apply to all of them). Reword the notification with `$pluralModelLabel`, or point the action at a route of your own.
+`deleteAction()`, `restoreAction()`, `forceDeleteAction()`, `restoreBulkAction()` and `forceDeleteBulkAction()` are the prebuilt actions pointed at this parent's routes. A restore shows only on a trashed row. Only a trashed row can be restored or permanently deleted. A live row answers 404, and in a bulk write it counts as a failure and is left alone. A bulk selection that could be only partly processed says so in its notification.
+
+The single row routes (delete, restore, force delete, detach and dissociate) answer with the drawn action's own outcome. Its `successNotificationTitle()` or `successNotification()` is the toast, and `successNotification(null)` sends nothing. Its `successRedirectUrl()` is where the reader lands. Their closures receive `$record`.
+
+A delete, restore or force delete whose write did not take effect, such as a model event that answers `false`, does not say it did. It sends the action's `failureNotification()` or `failureNotificationTitle()` when one carries a title, follows its `failureRedirectUrl()`, and otherwise returns to the page the write came from. An action that sets none sends the fixed "Deleted", "Restored", "Deleted permanently", "Detached" or "Dissociated" and returns to the owner's page, because a preset's own default title is not an override. Oriel refuses a hidden or disabled action before it reads any of this.
+
+The bulk routes run the manager's own write and send their own notification. A preset's `using()`, `successNotificationTitle()`, `failureNotification()` and `authorizeIndividualRecords()` do not apply to them. `using()` does not apply to the single routes either, but the six lifecycle hooks apply to all of them. Reword the notification with `$pluralModelLabel`, or point the action at a route of your own.
 
 A policy that refuses `restore` for one row but allows `restoreAny` does not stop that row in a bulk restore, as with a bulk delete. `routes(except: ['restore', 'forceDelete', 'bulkRestore', 'bulkForceDelete'])` leaves any of them unbound. No manager route copies a row.
 
 ## Using a manager on a page outside a resource
 
-A manager's table is an ordinary table, so you can draw it on any page, not only a resource's edit or view page. Call `getTable()` with the owner and put the result in a region, here one that defers its load. Anything a table accepts works on it, such as saved views or the stacked layout.
+A manager's table is an ordinary table, so you can draw it on any page, not only a resource's edit or view page. Call `getTable()` with the owner and put the result in a region, here one that defers its load. Anything a table accepts works on it, such as saved views or the stacked layout:
 
 ```php app/Pages/ProjectTasksPage.php
 use App\Models\Project;
@@ -649,18 +659,19 @@ class ProjectTasksPage extends Page
 }
 ```
 
-The manager's routes and policy checks still apply to its actions, and a write redirects to `getRedirectUrl()`, which is the owner's edit page unless you override it.
+The manager's routes and policy checks still apply to its actions. A write redirects to `getRedirectUrl()`, which is the owner's edit page unless you override it.
 
 ## Knowing the limits
 
 - A manager's rows cannot link to a nested resource's pages through a related resource declaration. Add a row action with a `url()` instead.
-- A manager draws one relation inside a section or tab of a page. There is no page dedicated to a single relation.
-- There is no replicate factory among the manager's presets (`ReplicateAction::make()` in its table copies on the page's call route), no tab with a badge count and no modal table picker for attaching. The attach picker is a searchable select.
+- A manager draws one relation inside a section or tab of a page. For a page dedicated to one relation, see [related records pages](/resources/sub-navigation#a-page-for-a-relationship).
+- The manager's presets have no replicate factory. `ReplicateAction::make()` in its table copies on the page's call route.
+- The attach picker is a searchable select, not a modal table picker.
 - A manager cannot contain another manager.
 
 ## Reference
 
-Every `Resource` property and method is listed on [the resources overview](/resources/overview#reference). Attach, associate and picker methods are on [Attaching and associating](/resources/relation-managers/attaching#reference).
+[The resources overview](/resources/overview#reference) lists every `Resource` property and method. [Attaching and associating](/resources/relation-managers/attaching#reference) lists the attach, associate and picker methods.
 
 ### Declaring a manager
 
@@ -673,6 +684,17 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 - `public static function getQueryStringIdentifier(): string` The table's query string identity and a region's name. Defaults to `getSlug()`.
 - `public static function getSlug(): string` The URL segment the manager's routes sit under.
 - `protected static bool $allowsDuplicates = false` Lets the same related record be attached more than once.
+- `protected static ?bool $isLazyLoaded = null` Set to `false` to draw the rows with the page.
+- `public static function isLazyLoaded(): bool` Whether the manager fetches its rows after the page draws.
+- `public function getTabs(): array` The tabs above the table, keyed by their URL value.
+- `public function getDefaultActiveTab(): string|int|null` The opening tab. Defaults to the first key.
+- `public static function getRelationshipName(): string` The relationship's name.
+- `public static function getRelationship(Model $parent): HasMany|MorphMany|BelongsToMany|HasOneOrManyThrough` The relationship on a parent.
+- `public static function resolveRecord(Model $parent, int|string $key): Model` Finds one child through the parent, or answers 404.
+- `public static function resolveRecords(Model $parent, array $keys): Collection` Finds several children through the parent.
+- `public static function resolveParent(string $resource, Request $request): Model` Finds the parent the route names.
+- `public static function searchOptions(Model $parent, string $field, string $search, ?string $rowAction = null, ?string $row = null): ?array` Answers an async select's search.
+- `public static function withOwner(Model $owner, Closure $write): mixed` Runs a closure with `writeOwner()` set.
 
 ### Owner record and write hooks
 
@@ -682,6 +704,8 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 - `public static function mutateFormDataBeforeSave(array $data): array` Changes the data before a row is saved.
 - `public static function handleRecordCreation(Model $parent, array $data): Model` Creates the row through the relationship.
 - `public static function handleRecordUpdate(Model $record, array $data): Model` Updates the row.
+- `public static function assertReachableThroughOwner(Model $parent, Model $child): void` Refuses a through row that the owner cannot reach.
+- `public static function redirectAfterMutation(string $resource, Model $parent): RedirectResponse` The redirect a write answers with.
 - `public static function getRedirectUrl(string $resource, Model $parent): string` Where a write lands. Defaults to the owner's view, edit or related records page the write was sent from, else the owner's edit page, else its view page, else its index.
 
 ### Routes and actions
@@ -708,6 +732,9 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 - `protected static ?string $modelLabel = null` The singular noun for the rows.
 - `protected static ?string $recordLabel = null` Deprecated. Declare `$modelLabel`.
 - `protected static ?string $pluralModelLabel = null` The plural noun, used by the empty state and bulk notifications.
+- `public static function getTitle(): string`, `getModelLabel(): string`, `getPluralModelLabel(): string`, `getRecordLabel(): string` The resolved words.
+- `public static function getRecordTitleAttribute(): string` The attribute that names a row in pickers and modals.
+- `public static function sendCreatedNotification(): void`, `sendSavedNotification()`, `sendDeletedNotification()`, `sendRestoredNotification()`, `sendForceDeletedNotification()`, `sendBulkDeletedNotification(int $count)` Send the write's notification. Override one to change its wording.
 
 ### Read-only and soft deletes
 

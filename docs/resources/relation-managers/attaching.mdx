@@ -1,9 +1,10 @@
 ---
 title: "Attaching and associating"
-description: "Link existing records to a parent from a relation manager: attach and detach on pivot relationships, associate and dissociate on foreign key relationships, the record picker, pivot fields and bulk variants."
+description: "Attach and detach existing records on many to many relation managers, associate and dissociate on has many ones, with a record picker, pivot fields and bulk actions."
+keywords: ["many to many", "pivot", "attach", "detach", "associate", "link existing records"]
 ---
 
-A relation manager can link records that already exist to its parent, as well as create new ones. A `BelongsToMany` or `MorphToMany` relationship links through a pivot row, so it attaches and detaches. A `HasMany` or `MorphMany` relationship points the child's foreign key at the parent, so it associates and dissociates.
+A relation manager can link records that already exist to its parent, as well as create new ones. A `BelongsToMany` or `MorphToMany` relationship links through a pivot row, so it attaches and detaches. A `HasMany` or `MorphMany` relationship points the child's foreign key at the parent, so it associates and dissociates. This page covers many to many links on a relation manager. To pick related records in a form instead, see the [select](/forms/select) and [checkbox list](/forms/checkbox-list) fields.
 
 ```php app/Resources/RelationManagers/CollaboratorsRelationManager.php
 use App\Http\Requests\AttachCollaboratorRequest;
@@ -77,11 +78,11 @@ class CollaboratorsRelationManager extends RelationManager
   <img className="hidden dark:block" src="/images/resources/relation-managers/attaching/collaborators-table-dark.png" alt="Collaborators table with an Attach button, a role badge column and Edit role and Detach actions on each row" />
 </Frame>
 
-The manager builds these actions for you, because each one needs a route and a picker that the manager already knows about. You still declare the manager, register its routes and place its table, as [Relation managers](/resources/relation-managers) describes.
+The manager builds these actions for you, because each one needs a route and a picker that the manager already knows about. You still declare the manager, register its routes and place its table, as [relation managers](/resources/relation-managers) describes.
 
 ## Attaching a record
 
-`attachAction()` builds an action that opens a modal with a record picker and posts it to the attach route. It takes the resource, the owner, the pivot fields to show beside the picker, and two flags covered below.
+`attachAction()` builds an action that opens a modal with a record picker and posts it to the attach route. It takes the resource, the owner, the pivot fields to show beside the picker, and two flags described below:
 
 ```php
 use App\Resources\ProjectResource;
@@ -107,13 +108,13 @@ class CollaboratorsRelationManager extends RelationManager
   <img className="hidden dark:block" src="/images/resources/relation-managers/attaching/attach-modal-dark.png" alt="Attach collaborator modal with a Record picker, a Role select and Attach and Attach and attach another buttons" />
 </Frame>
 
-The picker is an ordinary [searchable select](/forms/select) with its options served by a route scoped to this parent. The button reads "Attach" and the modal "Attach collaborator", with the related model's label, which `$modelLabel` sets. Records that are already attached are left out of the picker, unless the manager allows duplicates.
+The picker is an ordinary [searchable select](/forms/select) with its options served by a route scoped to this parent. The button reads "Attach" and the modal "Attach collaborator", with the related model's label, which `$modelLabel` sets. The picker leaves out records that are already attached, unless the manager allows duplicates.
 
-The action asks the related model's `attach` policy method. A key the picker would not offer is dropped on submit, and so is a key that is already attached.
+The action asks the related model's `attach` policy method. Oriel drops a key the picker would not offer on submit, and a key that is already attached.
 
 ### Labelling the records
 
-`$recordTitleAttribute` names the attribute that labels a record in the picker and is also what the picker searches. Declare it on any manager that builds a picker. A manager without it throws a `RuntimeException` when the picker renders.
+`$recordTitleAttribute` names the attribute that labels a record in the picker and is also what the picker searches. Declare it on any manager that builds a picker. A manager without it throws a `RuntimeException` when the picker renders:
 
 ```php app/Resources/RelationManagers/CollaboratorsRelationManager.php
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -128,7 +129,7 @@ class CollaboratorsRelationManager extends RelationManager
 
 ### Narrowing what can be attached
 
-`modifyRecordSelectOptionsQuery()` receives the picker's query and the typed search, and returns the query with your scope applied. The scope decides what may be attached, not only what the picker lists: a key your scope excludes is dropped on submit exactly as an unknown key is.
+`modifyRecordSelectOptionsQuery()` receives the picker's query and the typed search, and returns the query with your scope applied. The scope decides what may be attached, not only what the picker lists. A key your scope excludes is dropped on submit, as an unknown key is:
 
 ```php app/Resources/RelationManagers/CollaboratorsRelationManager.php
 use Illuminate\Database\Eloquent\Builder;
@@ -147,13 +148,13 @@ class CollaboratorsRelationManager extends RelationManager
 }
 ```
 
-The picker lists at most 50 records and the user narrows the rest by typing. Override `getPickerOptionsLimit()` to change the cap.
+The picker lists at most 50 records, and the user narrows the rest by typing. To change the cap, override `getPickerOptionsLimit()`.
 
 Detaching is deliberately not scoped. A record attached before you added the scope, or before you changed it, stays removable.
 
 ### Searching more than one column
 
-The picker searches `$recordTitleAttribute` by default. Declare `$recordSelectSearchColumns` to search several columns, and a record matches when any of them does.
+The picker searches `$recordTitleAttribute` by default. To search several columns, declare `$recordSelectSearchColumns`. A record matches when any of them does:
 
 ```php app/Resources/RelationManagers/CollaboratorsRelationManager.php
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -170,11 +171,11 @@ class CollaboratorsRelationManager extends RelationManager
 
 The columns never reach the browser and have no effect on what an option shows. The picker above still lists people by name, and a user who types part of an email finds the person anyway. A column may be a dot path whose leading segment names a relationship, which searches through it. An empty array throws, because it would match every record.
 
-A search term is escaped before it reaches `LIKE`, so searching for `%` finds records containing one. The search ignores case on PostgreSQL, where `LIKE` is case sensitive, and respects case elsewhere. Set `$forceSearchCaseInsensitive` to `true` or `false` to choose either way.
+Oriel escapes a search term before it reaches `LIKE`, so searching for `%` finds records containing one. The search ignores case on PostgreSQL, where `LIKE` is case sensitive, and respects case elsewhere. To choose either way, set `$forceSearchCaseInsensitive` to `true` or `false`.
 
 ### Preloading the options
 
-By default the picker fetches its options when you open it and again as you type. Set `$preloadRecordSelect` to send them with the modal instead, which suits a small, fixed list: opening the picker costs no request, and typing still searches.
+By default, the picker fetches its options when you open it and again as you type. For a small, fixed list, set `$preloadRecordSelect` to send them with the modal instead. Opening the picker then costs no request, and typing still searches:
 
 ```php app/Resources/RelationManagers/ProjectLabelsRelationManager.php
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -189,11 +190,11 @@ class ProjectLabelsRelationManager extends RelationManager
 }
 ```
 
-The preloaded list is the same one the options route serves, so the exclusion of attached records and your `modifyRecordSelectOptionsQuery()` scope apply to it, and `getPickerOptionsLimit()` caps it. A longer list costs only a scroll, because what the picker accepts on submit is worked out again from the scope.
+The preloaded list is the same one the options route serves. The exclusion of attached records and your `modifyRecordSelectOptionsQuery()` scope apply to it, and `getPickerOptionsLimit()` caps it. A longer list costs only a scroll, because Oriel works out what the picker accepts on submit again from the scope.
 
 ### Attaching several records at once
 
-Pass `multiple: true` and the picker accepts several records, which all receive the same pivot values.
+If you would like the picker to accept several records, pass `multiple: true`. All of them receive the same pivot values:
 
 ```php
 use App\Resources\ProjectResource;
@@ -213,7 +214,7 @@ class CollaboratorsRelationManager extends RelationManager
 
 ### Attaching another record
 
-The modal draws a second button, "Attach & attach another", by default. It submits the same picker, keeps the modal open and resets it. Pass `another: false` to hide it when each attachment needs its own pivot values and one at a time reads better.
+The modal draws a second button, "Attach & attach another", by default. It submits the same picker, keeps the modal open and resets it. If each attachment needs its own pivot values and one at a time reads better, pass `another: false` to hide it:
 
 ```php app/Resources/RelationManagers/ProjectLabelsRelationManager.php
 use App\Models\Project;
@@ -249,7 +250,7 @@ class ProjectLabelsRelationManager extends RelationManager
 
 ## Adding pivot fields
 
-Fields you pass to `attachAction()` sit beside the picker and write to the pivot row. A field called `role` writes the pivot's `role` column, and only the columns the relationship declares with `withPivot()` are written.
+Fields you pass to `attachAction()` sit beside the picker and write to the pivot row. A field called `role` writes the pivot's `role` column. Oriel writes only the columns the relationship declares with `withPivot()`:
 
 ```php app/Models/Project.php
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -262,13 +263,13 @@ public function collaborators(): BelongsToMany
 
 Pivot fields need an `$attachRequest`, a form request that validates them. Passing fields without one throws an `InvalidArgumentException` when you build the action, so validated pivot data cannot silently vanish. A manager that attaches with no pivot fields does not need it.
 
-Read a pivot attribute in a table column as `pivot.<column>`, such as `TextColumn::make('pivot.role')`. It is editable through an ordinary edit action: the edit form is prefilled with the pivot's attributes beside the related record's own, and a save writes the pivot row and the related record separately. Form fields stay flat, so the `pivot.` prefix appears only in table columns.
+Read a pivot attribute in a table column as `pivot.<column>`, such as `TextColumn::make('pivot.role')`. You may edit it through an ordinary edit action. The edit form is prefilled with the pivot's attributes beside the related record's own, and a save writes the pivot row and the related record separately. Form fields stay flat, so the `pivot.` prefix appears only in table columns.
 
-A create form can carry pivot fields too. On a `BelongsToMany` or `MorphToMany` manager, the fields of the create modal that match the relationship's `withPivot()` columns are written to the new row's pivot, in one transaction with the row itself. Override `handlePivotCreation($relation, $child, $pivotData)` to change that write.
+A create form can carry pivot fields too. On a `BelongsToMany` or `MorphToMany` manager, the fields of the create modal that match the relationship's `withPivot()` columns are written to the new row's pivot, in one transaction with the row itself. To change that write, override `handlePivotCreation($relation, $child, $pivotData)`.
 
 ## Detaching records
 
-`detachAction()` builds a row action that removes the link after a confirmation, and `detachBulkAction()` builds the toolbar action for the selected rows. Neither deletes a related record: only the pivot row goes.
+`detachAction()` builds a row action that removes the link after a confirmation, and `detachBulkAction()` builds the toolbar action for the selected rows. Neither deletes a related record. Only the pivot row goes:
 
 ```php app/Resources/RelationManagers/CollaboratorsRelationManager.php
 use App\Resources\ProjectResource;
@@ -291,11 +292,11 @@ class CollaboratorsRelationManager extends RelationManager
 }
 ```
 
-A row action detaches the row that was clicked. When the manager allows duplicates, a row is a pivot row, so detaching removes exactly that one and leaves a second copy of the same record alone. The notification after a bulk detach counts the rows in the manager's own words, such as "Detached 2 collaborators" once `$pluralModelLabel` is declared.
+A row action detaches the row that was clicked. When the manager allows duplicates, a row is a pivot row, so detaching removes exactly that one and leaves a second copy of the same record alone. The notification after a bulk detach counts the rows in the manager's own words, such as "Detached 2 collaborators" once you declare `$pluralModelLabel`.
 
 ## Associating and dissociating
 
-A `HasMany` or `MorphMany` child already exists somewhere and needs its foreign key pointed at this parent. `associateAction()` opens the same picker as attach, with no pivot fields, and `dissociateAction()` and `dissociateBulkAction()` clear the link again. Dissociating sets the foreign key to null, and the morph type too on a `MorphMany`. It never deletes the record.
+A `HasMany` or `MorphMany` child already exists somewhere and needs its foreign key pointed at this parent. `associateAction()` opens the same picker as attach, with no pivot fields. `dissociateAction()` and `dissociateBulkAction()` clear the link again. Dissociating sets the foreign key to null, and the morph type too on a `MorphMany`. It never deletes the record:
 
 ```php app/Resources/RelationManagers/TasksRelationManager.php
 use App\Resources\ProjectResource;
@@ -329,11 +330,11 @@ Associate moves a row away from its current owner without asking that owner's `u
 
 ## Using the matching action
 
-Attach and detach exist only for `BelongsToMany` and `MorphToMany`, and associate and dissociate only for `HasMany` and `MorphMany`. Building the wrong one throws an `InvalidArgumentException` as you build the action, not when someone clicks it. The message names the action to use instead.
+Attach and detach exist only for `BelongsToMany` and `MorphToMany`. Associate and dissociate exist only for `HasMany` and `MorphMany`. Building the wrong one throws an `InvalidArgumentException` as you build the action, not when someone clicks it. The message names the action to use instead.
 
 ## Authorizing attach and associate
 
-Every attach and associate route asks the related model's policy, and a model with no policy allows it. The row actions ask about the child, and the bulk actions ask their `Any` ability once.
+Every attach and associate route asks the related model's policy, and a model with no policy allows it. The row actions ask about the child, and the bulk actions ask their `Any` ability once:
 
 | Action | Policy method | Arguments |
 | --- | --- | --- |
@@ -344,11 +345,11 @@ Every attach and associate route asks the related model's policy, and a model wi
 | dissociate | `dissociate` | the user and the child |
 | bulk dissociate | `dissociateAny` | the user |
 
-The picker's options route asks what the write it feeds asks: the parent's `update`, the related policy's `attach` or `associate`, and that the action is drawn for the reader, and it answers 403 otherwise. [Authorizing the routes](/resources/relation-managers#authorizing-the-routes) covers the parent's own `update` check and the hooks that change any of this. A manager marked read-only hides all of these actions and answers 403 on their routes.
+The picker's options route asks what the write it feeds asks. That is the parent's `update`, the related policy's `attach` or `associate`, and that the action is drawn for the reader. It answers 403 otherwise. [Authorizing the routes](/resources/relation-managers#authorizing-the-routes) covers the parent's own `update` check and the hooks that change any of this. A manager marked read-only hides all of these actions and answers 403 on their routes.
 
 ## Reference
 
-Every `Resource` property and method is listed on [the resources overview](/resources/overview#reference). Declaration, routes and authorization methods are on [Relation managers](/resources/relation-managers#reference).
+[The resources overview](/resources/overview#reference) lists every `Resource` property and method. [Relation managers](/resources/relation-managers#reference) lists the declaration, routes and authorization methods.
 
 ### Attaching and detaching
 
@@ -357,12 +358,22 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 - `detachBulkAction(string $resource, Model $parent): BulkAction` Removes the selected pivot rows.
 - `protected static ?string $attachRequest = null` Form request that validates the pivot fields.
 - `public static function handlePivotCreation(BelongsToMany $relation, Model $child, array $pivotData): void` Writes a created row's pivot data.
+- `public static function handlePivotUpdate(BelongsToMany $relation, Model $record, array $data): void` Writes an edited row's pivot data.
+- `public static function getEditablePivotColumns(BelongsToMany $relation): array` The pivot columns the edit form may write.
+- `public static function getAttachRequest(): ?string` The attach form request class.
+- `public static function handleAttach(BelongsToMany $relation, array $keys, array $pivotData): array` Attaches the keys.
+- `public static function handleDetach(BelongsToMany $relation, array $keys): int` Detaches the keys and returns the count.
+- `public static function attachableOptions(Model $parent, string $search): array` The options the picker lists for an attach.
+- `public static function sendAttachedNotification(): void`, `sendDetachedNotification()`, `sendBulkDetachedNotification(int $count)` Send the notification after a write.
 
 ### Associating and dissociating
 
 - `associateAction(string $resource, Model $parent, bool $multiple = false, bool $another = true): Action` Opens the associate picker modal.
 - `dissociateAction(string $resource, Model $parent): Action` Clears one foreign key after a confirmation.
 - `dissociateBulkAction(string $resource, Model $parent): BulkAction` Clears the selected foreign keys.
+- `public static function handleAssociate(HasMany|MorphMany $relation, array $keys): array` Associates the keys.
+- `public static function handleDissociate(HasMany|MorphMany $relation, array $keys, bool $bulk = false): int` Dissociates the keys and returns the count.
+- `public static function sendAssociatedNotification(): void`, `sendDissociatedNotification()`, `sendBulkDissociatedNotification(int $count)` Send the notification after a write.
 
 ### The record picker
 
@@ -371,7 +382,9 @@ Every `Resource` property and method is listed on [the resources overview](/reso
 - `protected static bool $preloadRecordSelect = false` Sends the picker's options with the modal.
 - `protected static ?bool $forceSearchCaseInsensitive = null` Forces the picker's search to ignore case, or to respect it.
 - `public static function modifyRecordSelectOptionsQuery(Builder $query, string $search): Builder` Scopes what the picker lists and what a submit accepts.
-- `public static function modifyPickerQuery(Builder $query, string $search): Builder` Deprecated name of the same hook, still honoured when overridden.
+- `public static function modifyPickerQuery(Builder $query, string $search): Builder` Deprecated name of the same hook, still honored when overridden.
 - `public static function getPickerOptionsLimit(): int` The most options the picker lists. Defaults to 50.
+- `public static function preloadsRecordSelect(): bool` Whether the picker's options ship with the modal.
+- `public static function getRecordSelectSearchColumns(): array` The columns the picker searches.
 - `public static function recordSelect(string $resource, Model $parent, bool $multiple = false): Select` The picker field, for a modal you compose yourself.
 - `protected static bool $allowsDuplicates = false` Lets the same record be attached more than once.
