@@ -1,9 +1,9 @@
 ---
 title: "Reordering records"
-description: "Let readers put a table's rows in the order they want: name the sequence column and your own route, validate and apply the new order, and rename the reorder toggle."
+description: "Let readers drag a table's rows into their own order. Name the sequence column and your route, validate and apply the new order, and rename the reorder toggle."
 ---
 
-A reader can drag a table's rows into the order they want, and Oriel hands your route the new order to persist in a column on your model. Reordering is a mode: the reader switches it on, moves rows and switches it off again.
+A reader can drag a table's rows into the order they want, and Oriel hands your route the new order to persist in a column on your model. You reach for it when position carries meaning, such as chapters or priorities. Reordering is a mode. The reader switches it on, moves rows and switches it off again:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -25,19 +25,19 @@ Table::make('chapters')
 
 ## Turning reordering on
 
-Two calls turn it on, and they say different things. `reorderable()` names the column that holds the sequence. `reorderUsing()` names the route your application owns and the HTTP verb to call it with (`post` by default).
+Two calls turn it on, and they say different things. `reorderable()` names the column that holds the sequence. `reorderUsing()` names the route that your application owns and the HTTP verb to call it with (`post` by default).
 
-`reorderable()` takes the column, then a condition, then the direction the sequence runs: `'asc'` by default, or `'desc'` when the largest value should sort first. Name the direction when you leave the condition alone, as in `reorderable('position', direction: 'desc')`. The column name may hold only letters, digits and underscores, and `reorderable()` throws an `InvalidArgumentException` for anything else, or for a direction other than `asc` or `desc`. A string in the second position throws an `InvalidArgumentException` that names the call to write instead, since `reorderable('position', 'desc')` was the old form and would otherwise read as a true condition.
+`reorderable()` takes the column, then a condition, then the direction the sequence runs. The direction is `'asc'` by default, or `'desc'` when the largest value should sort first. If you leave the condition alone, name the direction, as in `reorderable('position', direction: 'desc')`. The column name may hold only letters, digits and underscores. `reorderable()` throws an `InvalidArgumentException` for anything else, or for a direction other than `asc` or `desc`. A string in the second position also throws an `InvalidArgumentException`, which names the call to write instead.
 
 Both calls are required. A table that declares one without the other throws an `InvalidArgumentException` when it serializes, because half a declaration is either a handle that can never save or an endpoint with nowhere to write.
 
-While the mode is on, the table orders its rows by the sequence column. Outside the mode, the table uses the reader's sort or your base order, so order your query by the same column if the list should always reflect the saved sequence (see [sorting and pagination](/tables/sorting-and-pagination#understanding-the-base-query-order)).
+While the mode is on, the table orders its rows by the sequence column. Outside the mode, the table uses the reader's sort or your base order. Order your query by the same column if the list should always reflect the saved sequence. [Sorting and pagination](/tables/sorting-and-pagination#understanding-the-base-query-order) covers the base order.
 
-The condition is a boolean or a closure. When it is or resolves to `false` the table is not reorderable and the toggle is not drawn, which suits a mode that only some readers may use. `authorizeReorder()` is not supported: your route is the gate, so check the same permission there.
+The condition is a boolean or a closure. When it is or resolves to `false`, the table is not reorderable and the toggle is not drawn, which suits a mode that only some readers may use. `authorizeReorder()` is not supported. Your route is the gate, so check the same permission there.
 
 ## Handling the request
 
-Oriel registers no route. When a reader drops a row, the renderer sends a request to the URL you named, carrying the table's own query string and a JSON body of `keys`, the row keys in their new order. Your handler authorizes, and the table validates the claim, applies it and answers.
+Oriel registers no route. When a reader drops a row, the renderer sends a request to the URL you named. The request carries the table's own query string and a JSON body of `keys`, the row keys in their new order. Your handler authorizes, and the table validates the claim, applies it and answers:
 
 ```php app/Http/Controllers/ChapterReorderController.php
 use App\Models\Book;
@@ -66,7 +66,7 @@ use Illuminate\Support\Facades\Route;
 Route::patch('books/{book}/chapters/reorder', ChapterReorderController::class);
 ```
 
-`respondToReorder(Request $request, ?Closure $write = null, array $with = [])` validates the claim with `validateReorder()`, writes it with `applyReorder()` unless you pass a `$write` closure (it may ask for `$keys`), and answers one of four ways. `$with` is a list of `Notification` and `Effect` objects sent beside the answer.
+`respondToReorder(Request $request, ?Closure $write = null, array $with = [])` validates the claim with `validateReorder()`. It writes the claim with `applyReorder()` unless you pass a `$write` closure, which may ask for `$keys`. It answers one of four ways. `$with` is a list of `Notification` and `Effect` objects sent beside the answer:
 
 | Outcome | Status | Body |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ Route::patch('books/{book}/chapters/reorder', ChapterReorderController::class);
 | Refused reader | `403` | `{message, oriel}`. An `AuthorizationException` thrown inside the write closure, shown as "Not saved". A refusal that carries its own status (`Response::denyWithStatus(409)`) answers that status with the same body. One that asks for 404 (`Response::denyAsNotFound()`) answers as a missing route does, with no toast. |
 | Crashed | `500` | Whatever Laravel answers. The renderer never shows its message. |
 
-`validateReorder()` throws a `ValidationException` when it refuses the claim, which `respondToReorder()` turns into the 422 above. It refuses the whole claim, never part of it, in four cases:
+`validateReorder()` throws a `ValidationException` when it refuses the claim, which `respondToReorder()` turns into the 422 above. It refuses the whole claim, and never part of it, in four cases:
 
 | Refusal | Why |
 | --- | --- |
@@ -88,9 +88,9 @@ A claim of more than 10,000 keys is answered with a 413 before any query runs.
 
 The third refusal depends on the request's query string, which is why the client sends it with the claim. `validateReorder()` resolves the same searched and filtered set that rendered the page. Build the table in your route from the same declaration that rendered it, and the allowed keys are exactly the rows the reader was looking at.
 
-Call `validateReorder()` and `applyReorder()` yourself when the answer must be different. Pass `applyReorder()` the keys that `validateReorder()` returned. Anything else writes a claim nobody checked. `applyReorder()` writes through the table's `query()`, so a `records()` table can validate a claim but its `applyReorder()` throws a `LogicException`. Persist the order yourself there.
+If the answer must be different, call `validateReorder()` and `applyReorder()` yourself. Pass `applyReorder()` the keys that `validateReorder()` returned. Anything else writes a claim nobody checked. `applyReorder()` writes through the table's `query()`, so a `records()` table can validate a claim but its `applyReorder()` throws a `LogicException`. Persist the order yourself there.
 
-The response decides what the reader sees. Any success response keeps the order the reader set. A refusal puts the rows back in their previous order and shows a "Could not save the new order." toast whose description is the first validation message. A notification in your response replaces that toast. The response body may also carry notifications and effects in the `oriel` key, in the same shape as a cell edit's response, and a refused reorder rolls back to the last order the server accepted, not to the one before the quick second drag.
+The response decides what the reader sees. Any success response keeps the order the reader set. A refusal puts the rows back in their previous order and shows a "Could not save the new order." toast whose description is the first validation message. A notification in your response replaces that toast. The response body may also carry notifications and effects in the `oriel` key, in the same shape as a cell edit's response. A refused reorder rolls back to the last order that the server accepted, and not to the one before a quick second drag.
 
 ## Authorizing reordering
 
@@ -102,7 +102,7 @@ Oriel never sees your policies. The controller above calls `Gate::authorize()` b
 
 ## Preparing the sequence column
 
-Any integer column works. Make it nullable so a table can become reorderable without a backfill.
+Any integer column works. Make it nullable so a table can become reorderable without a backfill:
 
 ```php
 use Illuminate\Database\Schema\Blueprint;
@@ -113,9 +113,9 @@ Schema::table('chapters', function (Blueprint $table): void {
 });
 ```
 
-Leave gaps. Seeding 10, 20, 30 instead of 1, 2, 3 costs nothing and keeps the spacing intact through any number of reorders.
+Leave gaps. Seeding 10, 20, 30 and not 1, 2, 3 costs nothing and keeps the spacing intact through any number of reorders.
 
-`applyReorder()` permutes the sequence values the claimed rows already hold. It does not number them 1, 2, 3. Suppose a reader filters a hundred chapters down to three that hold 40, 90 and 210, then drags the last one to the top. Afterwards those three rows still hold 40, 90 and 210, in their new arrangement, and the ninety-seven rows the reader never saw are untouched. A reorder under a search, under a filter or on page two is therefore always safe.
+`applyReorder()` permutes the sequence values that the claimed rows already hold. It does not number them 1, 2, 3. Suppose a reader filters a hundred chapters down to three that hold 40, 90 and 210, then drags the last one to the top. Afterwards those three rows still hold 40, 90 and 210, in their new arrangement. The ninety-seven rows the reader never saw are untouched. A reorder under a search, under a filter or on page two is therefore always safe.
 
 Rows that hold `null` take values above the table's current maximum, in the order the reader dropped them, so a column nobody has populated works from the first drag. If two people reorder the same rows at once, the second write wins. A row deleted between the claim and the write is skipped and the rest are still written.
 
@@ -142,7 +142,7 @@ The mode lives in the page URL as `reordering=1` (nested under the table's name,
 
 ## Renaming the toggle
 
-`reorderRecordsTriggerAction()` replaces the toggle's label, its icon or both. Its closure runs once for each state, receiving the `ReorderTrigger` for that state and `$isReordering`, so both answers sit together.
+You may replace the toggle's label, its icon or both using the `reorderRecordsTriggerAction()` method. Its closure runs once for each state. It receives the `ReorderTrigger` for that state and `$isReordering`, so both answers sit together:
 
 ```php
 use App\Models\User;
@@ -174,7 +174,7 @@ Table::make('tasks')
   <img className="hidden dark:block" src="/images/tables/reordering/reordering-dark.png" alt="Tasks table in reorder mode, each row with a grip and move up and move down buttons" />
 </Frame>
 
-Return the trigger you were given, modified. A trigger carries a label and an icon and nothing else. Returning anything else throws an `InvalidArgumentException`, and returning `null` keeps the defaults. The defaults are the label "Reorder rows" with the `arrow-up-down` icon, and "Done reordering" with the `check` icon.
+Return the trigger you were given, modified. A trigger carries a label and an icon and nothing else. Returning anything else throws an `InvalidArgumentException`, and returning `null` keeps the defaults. By default, the trigger reads "Reorder rows" with the `arrow-up-down` icon, and "Done reordering" with the `check` icon.
 
 ## Using reordering with the rest of the table
 
@@ -189,7 +189,7 @@ Return the trigger you were given, modified. A trigger carries a label and an ic
 
 ## Reordering a pivot
 
-On a relation manager over a many to many relationship, the sequence column usually lives on the pivot table. Declare it on the relationship with `withPivot()`, then use the same two calls on the manager's table.
+On a relation manager over a many to many relationship, the sequence column usually lives on the pivot table. Declare it on the relationship with `withPivot()`, then use the same two calls on the manager's table:
 
 ```php app/Models/Project.php
 use App\Models\User;
@@ -204,13 +204,13 @@ class Project
 }
 ```
 
-The write then lands on the pivot row rather than on the related record, and rows that belong to another parent are never touched, because the scoped query is the relationship itself. The column has to be listed in `withPivot()`. Without it the table does not treat it as a pivot column, and the write targets the related model's own table instead. See [relation managers](/resources/relation-managers) for declaring the manager.
+The write then lands on the pivot row and not on the related record. Rows that belong to another parent are never touched, because the scoped query is the relationship itself. The column has to be listed in `withPivot()`. Without it, the table does not treat it as a pivot column, and the write targets the related model's own table instead. [Relation managers](/resources/relation-managers) covers declaring the manager.
 
 ## Method reference
 
 ### Reordering
 
-- `reorderable(string $column, bool|Closure $condition = true, string|Closure|null $direction = null)` Names the sequence column, whether reordering is on, and the direction it runs, `asc` or `desc`.
+- `reorderable(string $column, bool|Closure|string $condition = true, string|Closure|null $direction = null)` Names the sequence column, whether reordering is on, and the direction it runs, `asc` or `desc`. A string condition throws.
 - `reorderUsing(string $url, string $method = 'post')` Names the route that receives the new order and the verb to call it with.
 - `reorderRecordsTriggerAction(?Closure $callback)` Replaces the toggle's label or icon for each state.
 - `validateReorder(Request $request)` Checks a reorder claim and returns the keys to write, or throws a `ValidationException`.

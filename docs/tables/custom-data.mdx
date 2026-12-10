@@ -1,9 +1,10 @@
 ---
 title: "Custom data"
-description: "Feed a table from a closure for rows that do not come from an Eloquent query, such as an API or a search index: the state the closure receives, paging, row keys, selection and what a closure table does not support."
+description: "Feed a table from a closure when rows do not come from Eloquent, such as an API or search index. Covers the state it receives, paging, row keys and selection."
+keywords: ["api data","array rows","closure table","non eloquent","remote data","collection"]
 ---
 
-`records()` takes a closure for rows that do not come from an Eloquent query: an external API, a search index, a report your own code assembles. The table reads the reader's sort, search, filters and page from the address bar, checks each against what the table declares, and hands that state to your closure. The closure applies it and returns one page of rows.
+`records()` takes a closure for rows that do not come from an Eloquent query. You reach for it with an external API, a search index or a report that your own code assembles. The table reads the reader's sort, search, filters and page from the address bar, checks each against what the table declares, and hands that state to your closure. The closure applies it and returns one page of rows:
 
 ```php
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -58,11 +59,11 @@ Table::make('catalogue')
   <img className="hidden dark:block" src="/images/tables/custom-data/catalogue-dark.png" alt="Library catalogue table with sortable Title, Author and Year columns and a Genre badge column" />
 </Frame>
 
-Each row is an associative array keyed by your column keys, or an Eloquent model. The table is otherwise an ordinary table, so sorting, search, filters and the pager look and behave as they do on a `query()` table.
+Each row is an associative array keyed by your column keys, or an Eloquent model. The table is otherwise an ordinary table. Sorting, search, filters and the pager look and behave as they do on a `query()` table.
 
 ## Returning rows
 
-The simplest closure returns every row, as an array or a `Collection`. The table draws them all with no pager, because plain rows are every row there is.
+The simplest closure returns every row, as an array or a `Collection`. The table draws them all with no pager, because plain rows are every row there is:
 
 ```php
 use Illuminate\Support\Collection;
@@ -84,7 +85,7 @@ A closure that returns anything but rows or a page throws an `InvalidArgumentExc
 
 ## Receiving the table's state
 
-Ask for any of these arguments by name. The table resolves each one from the request and validates it first, so your closure never sees a column the reader cannot sort by, a filter the table does not declare or a page size it does not offer.
+You may ask for any of these arguments by name. The table resolves each one from the request and validates it first. Your closure never sees a column the reader cannot sort by, a filter the table does not declare or a page size it does not offer.
 
 | Argument | What it holds |
 | --- | --- |
@@ -96,7 +97,7 @@ Ask for any of these arguments by name. The table resolves each one from the req
 | `$page` | The page number, never below 1. On a cursor table it is the opaque cursor instead, an empty string on the first page. |
 | `$recordsPerPage` | The page size the reader chose, or `'all'` when you offer it, so type it `int\|string` if you do. It is `null` on a table that calls `paginated(false)`. |
 
-`$sortColumn` and `$sortDirection` carry the table's `defaultSort()` when the reader has not clicked a header, because the table draws that column as active and the rows should agree with it. `$filters` holds only the filters that apply, each in the shape its address carries.
+If the reader has not clicked a header, `$sortColumn` and `$sortDirection` carry the table's `defaultSort()`. The table draws that column as active, and the rows should agree with it. `$filters` holds only the filters that apply, each in the shape its address carries.
 
 <Warning>
 A select filter whose options load from `optionsUrl()` has no list to check a value against, so its value reaches your closure as the reader sent it. Treat it as untrusted input, as you would a query parameter.
@@ -104,7 +105,7 @@ A select filter whose options load from `optionsUrl()` has no list to check a va
 
 ## Paging
 
-What the closure returns decides the pager. Return a `LengthAwarePaginator` for numbered pages and the table draws the pager from its total and last page.
+What the closure returns decides the pager. Return a `LengthAwarePaginator` for numbered pages, and the table draws the pager from its total and last page:
 
 ```php
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -122,28 +123,28 @@ Table::make('products')
     ])
 ```
 
-Return a simple `Paginator` to draw Previous and Next with no total, which suits an API that only reports whether there is more. For a cursor paged source, declare `paginationMode(PaginationMode::Cursor)`, read the cursor from `$page` and return a `CursorPaginator`. Laravel's `Cursor::fromEncoded($page)` decodes the token, and the pager links to the `nextCursor()` and `previousCursor()` of what you return. [Sorting and pagination](/tables/sorting-and-pagination#paging-without-a-count) covers the modes.
+Return a simple `Paginator` to draw Previous and Next with no total, which suits an API that only reports whether there is more. For a cursor paged source, declare `paginationMode(PaginationMode::Cursor)`, read the cursor from `$page` and return a `CursorPaginator`. Laravel's `Cursor::fromEncoded($page)` decodes the token. The pager links to the `nextCursor()` and `previousCursor()` of what you return. [Sorting and pagination](/tables/sorting-and-pagination#paging-without-a-count) covers the modes.
 
 A page number past the end asks your closure once more, for the last page of a numbered pager or the first page of a simple one. A hand edited cursor that Laravel cannot decode starts at the first page. An `UnexpectedValueException` your closure raises for its own reasons reaches the reader as the error it is.
 
-The table refuses combinations the reader could not use, with an exception that names the table:
+The table refuses combinations that the reader could not use, with an exception that names the table:
 
 - A `CursorPaginator` on a table without `paginationMode(PaginationMode::Cursor)`.
 - A pager that does not match the declared mode.
 - A page returned on a table that calls `paginated(false)`.
 - `extremePaginationLinks()` beside a pager with no last page.
 
-Two tables on one page each need their own `queryStringIdentifier()`. You do not pass a `pageName` to the paginator, because the table reads and writes its own page key.
+Two tables on one page each need their own `queryStringIdentifier()`. Do not pass a `pageName` to the paginator, because the table reads and writes its own page key.
 
 ## Keying rows
 
-Give each row a `_key` when your source has one. A row without one, or with a `_key` that is not a scalar, is keyed by its position in what the closure returned. This is why `forPage()` is a good way to cut a page: it keeps each row's position in the whole set, so a record keeps the same key on every page. Two rows that share a key collapse to the later one.
+Give each row a `_key` when your source has one. A row without one, or with a `_key` that is not a scalar, takes its position in what the closure returned as its key. This is why `forPage()` is a good way to cut a page. It keeps each row's position in the whole set, so a record keeps the same key on every page. Two rows that share a key collapse to the later one.
 
 ## Selecting records
 
-A closure returns one page, and nothing can list the rest of the set, so a selectable closure table is page only by construction and never offers "Select all". You need not call `selectCurrentPageOnly()`: it is implied.
+A closure returns one page, and nothing can list the rest of the set. A selectable closure table is therefore page only by construction and never offers "Select all". You need not call `selectCurrentPageOnly()`, because it is implied.
 
-In your bulk action's handler, `selectedKeys()` resolves the selection against the page the reader is on, by running your closure again with the request's state. A row ticked on another page is not resolved. To resolve a selection across pages, give the table `resolveSelectedRecordsUsing()`. It receives the claimed `$keys`, the `$deselectedKeys` and `$isTrackingDeselectedKeys`, and returns the selected rows. The table still drops any row `checkIfRecordIsSelectableUsing()` refuses and still enforces `maxSelectableRecords()`.
+In your bulk action's handler, `selectedKeys()` resolves the selection against the page the reader is on, by running your closure again with the request's state. It does not resolve a row ticked on another page. To resolve a selection across pages, give the table `resolveSelectedRecordsUsing()`. It receives the claimed `$keys`, the `$deselectedKeys` and `$isTrackingDeselectedKeys`, and returns the selected rows. The table still drops any row that `checkIfRecordIsSelectableUsing()` refuses and still enforces `maxSelectableRecords()`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -161,15 +162,15 @@ Table::make('catalogue')
     ])
 ```
 
-Within one request your closure runs once, however many times a handler asks for the selection. `resolveSelectedRecordsUsing()` on a table no closure feeds throws, since nothing would call it. `matchingKeys()` has no matching set to resolve on a closure table and throws, and `filteredQuery()` returns `null`. [Bulk actions](/tables/actions/bulk) covers handling the request.
+Within one request, your closure runs once, however many times a handler asks for the selection. `resolveSelectedRecordsUsing()` on a table that no closure feeds throws, because nothing would call it. `matchingKeys()` has no matching set to resolve on a closure table and throws, and `filteredQuery()` returns `null`. [Bulk actions](/tables/actions/bulk) covers handling the request.
 
 ## Fetching after the page arrives
 
-`deferLoading()` works on a closure table. The first response carries the table's chrome and none of its rows, and your closure runs on the follow up request, so a slow API call no longer holds up the page. A `records()` array refuses it. [Deferred loading](/tables/deferred-loading) covers it.
+`deferLoading()` works on a closure table. The first response carries the table's chrome and none of its rows. Your closure runs on the follow up request, so a slow API call no longer holds up the page. A `records()` array refuses it. [Deferred loading](/tables/deferred-loading) covers it.
 
 ## Understanding what a closure table does not support
 
-Each of these would do nothing on a closure table, so the table throws as it is built, before your closure runs, and the message names the declaration and what to do instead.
+Each of these would do nothing on a closure table. The table throws a `LogicException` when it serializes, before your closure runs. The message names the declaration and what to do instead.
 
 - `groups()`, because the closure is not told which group the reader picked.
 - A column's `summarize()`, because a summary aggregates the whole matching set and the closure returns one page of it.
@@ -184,8 +185,8 @@ An inline edit works as on any table: your handler fetches the row from the same
 
 ### Data source
 
-- `records(Closure|array $records)` A closure that returns one page of rows, or an array of rows.
-- `selectCurrentPageOnly(Closure|bool $condition = true)` Limits "Select all" to the current page. Implied on a closure table.
+- `records(array|Closure $records)` A closure that returns one page of rows, or an array of rows.
+- `selectCurrentPageOnly(bool|Closure $condition = true)` Limits "Select all" to the current page. Implied on a closure table.
 - `resolveSelectedRecordsUsing(?Closure $callback)` Resolves a selection that spans pages.
 - `paginationMode(PaginationMode|Closure|null $mode)` Sets the pager mode: default, simple or cursor.
 - `queryStringIdentifier(string|Closure|null $identifier)` Namespaces the table's query string, needed for two tables on a page.
