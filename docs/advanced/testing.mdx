@@ -1,6 +1,6 @@
 ---
 title: "Testing"
-description: "Test your schemas and pages with Pest or PHPUnit: assert components, their state, table records and the text a page or response draws."
+description: "Test your schemas and pages with Pest or PHPUnit: assert components, table records and text, submit a form, call an action and assert the notification it sends."
 keywords: ["Pest", "PHPUnit", "assert", "test a form", "test a table", "fake data", "test helpers"]
 ---
 
@@ -316,6 +316,110 @@ $names = SchemaAssertions::schemaComponentNames($node);
 $inputs = SchemaAssertions::schemaComponentsOfType($node, 'text-input');
 ```
 
+## Testing a write
+
+A form posts to a route your application owns, so a test submits it as any Laravel test does. Post the form's data to its url and assert on the response. A failed rule redirects back with the errors in the session:
+
+```php tests/Feature/PostFormTest.php
+namespace Tests\Feature;
+
+it('rejects a post without a title', function () {
+    $this->post('/posts', ['title' => ''])
+        ->assertSessionHasErrors('title');
+});
+
+it('creates a post', function () {
+    $this->post('/posts', ['title' => 'Hello'])
+        ->assertRedirect('/posts');
+
+    $this->assertDatabaseHas('posts', ['title' => 'Hello']);
+});
+```
+
+## Calling an action
+
+An action with an `action()` closure runs on a route Oriel registers for its page, so you do not know that route. Add the `CallsActions` trait to your test case, then call the action with `callAction()`. Pass the page's url and the action's key, or its literal label's slug when it has no `key()`. The method posts the request the renderer sends and returns the `TestResponse`, so Laravel's own assertions chain on it:
+
+```php tests/TestCase.php
+namespace Tests;
+
+use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Oriel\Oriel\Testing\CallsActions;
+
+abstract class TestCase extends BaseTestCase
+{
+    use CallsActions;
+}
+```
+
+```php tests/Feature/PostPageTest.php
+namespace Tests\Feature;
+
+it('publishes a post', function () {
+    $this->callAction('/posts', 'publish')
+        ->assertRedirect();
+});
+```
+
+Pass a `TestAction` to say where the page draws the action. `table()` takes the row of a row action, which is a model, an array row with a `_key`, or the row's key. `bulk()` takes the records of a bulk action. `region()` names the declared region that draws the action:
+
+```php tests/Feature/PostTableTest.php
+namespace Tests\Feature;
+
+use App\Models\Post;
+use Oriel\Oriel\Testing\TestAction;
+
+it('archives one post and then several', function () {
+    $post = Post::factory()->create();
+    $others = Post::factory()->count(2)->create();
+
+    $this->callAction('/posts', TestAction::make('archive')->table($post))
+        ->assertRedirect();
+
+    $this->callAction('/posts', TestAction::make('archive-all')->bulk($others))
+        ->assertRedirect();
+});
+```
+
+The third argument is the data of the action's modal form. The form validates it with its own rules, so a failure comes back as session errors:
+
+```php tests/Feature/RenamePostTest.php
+namespace Tests\Feature;
+
+it('refuses an empty title', function () {
+    $this->callAction('/posts', 'rename', data: ['title' => ''])
+        ->assertSessionHasErrors('title');
+});
+```
+
+The url may carry a query string. It rides the call, so a row is found under the search and filters you pass. An action the page does not draw, hides or disables for that row answers 404, as it does for the renderer.
+
+`callAction()` does not send a page form's state or an action's arguments. An action that reads `$get` sees an empty state, and the arguments are sealed to the page that drew them, so a test cannot forge them.
+
+## Asserting a notification
+
+`assertNotified()` and `assertNotNotified()` are available on every `TestResponse`, with no setup. Call them with no argument for any notification, with a title, or with a `Notification` to compare. A given `Notification` matches when it serializes to the same payload as one sent, its `id` aside:
+
+```php tests/Feature/PostNotificationTest.php
+namespace Tests\Feature;
+
+use App\Models\Post;
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Testing\TestAction;
+
+it('tells the reader a post was archived', function () {
+    $post = Post::factory()->create();
+
+    $this->callAction('/posts', TestAction::make('archive')->table($post))
+        ->assertNotified()
+        ->assertNotified('Archived')
+        ->assertNotified(Notification::make()->title('Archived')->success())
+        ->assertNotNotified('Something went wrong');
+});
+```
+
+A redirect carries the notification in the session, and an Inertia page response carries it in its props. The assertions read whichever the response holds. A redirect is read from the session of the last request, so assert right after the call.
+
 ## Testing imports and exports
 
 An importer and an exporter have their own test helpers. See [importing](/advanced/imports#testing-an-importer) and [exporting](/advanced/exports#testing-an-exporter).
@@ -347,3 +451,19 @@ Factories and tests can build realistic rich and markdown content with Faker. Se
 - `assertTableColumnDoesNotExist(array|Component|Envelope|Page|TestResponse $schema, string $name, ?Closure $checkColumnUsing = null, ?string $table = null)` Asserts the table has no such column, or that your closure rejects it.
 - `assertTableColumnStateSet(array|Component|Envelope|Page|TestResponse $schema, string $column, mixed $state, mixed $record, ?string $table = null)` Asserts the record's cell in this column is drawn as this state.
 - `assertTableColumnStateNotSet(array|Component|Envelope|Page|TestResponse $schema, string $column, mixed $state, mixed $record, ?string $table = null)` Asserts the record's cell is not drawn as this state.
+
+`CallsActions` (a trait for your test case).
+
+- `callAction(string $url, string|TestAction $action, array $data = [])` Calls an action's closure on its page's call route and returns the `TestResponse`.
+
+`TestAction`.
+
+- `make(string $key)` Names the action by its key.
+- `table(Model|array|string|int $record)` Names the row of a row action.
+- `bulk(iterable $records)` Names the records of a bulk action.
+- `region(string $region)` Names the declared region that draws the action.
+
+`TestResponse` macros.
+
+- `assertNotified(string|Notification|null $notification = null)` Asserts a notification, with this title or equal to this one, was sent.
+- `assertNotNotified(string|Notification|null $notification = null)` Asserts no such notification was sent.

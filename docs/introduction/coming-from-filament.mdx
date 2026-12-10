@@ -21,7 +21,7 @@ Oriel runs on Inertia and Vue, not on Livewire and Blade. That changes four thin
 - **Where your code runs.** Oriel builds the page on the server and sends it to the renderer as JSON. There is no Livewire component holding state between requests. Each interaction is an ordinary request, and a live field asks the server for the new state through a round trip. See [reactivity](/advanced/reactivity).
 - **Closures that need a component.** There is no `$livewire` injection and no `Livewire::make()`. A closure reads the record, the form state and the arguments it is given.
 - **Custom components.** You write a Vue component and register it with the renderer. You do not write a Blade view, and `View::make()` is not built. See [extending](/advanced/extending).
-- **Testing.** You assert on the serialized schema with `SchemaAssertions` in Pest or PHPUnit. You do not drive a Livewire component. See [testing](/advanced/testing).
+- **Testing.** You assert on the serialized schema with `SchemaAssertions` in Pest or PHPUnit, call an action with `callAction()` and assert its notification with `assertNotified()`. You do not drive a Livewire component. See [testing](/advanced/testing).
 
 An action's `action()` closure runs on a route that Oriel registers for the page, so you write no route of your own. Oriel dispatches no Laravel event around an action. Use a [lifecycle hook](/actions/lifecycle-hooks) instead.
 
