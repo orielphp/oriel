@@ -173,7 +173,7 @@ Table::make('projects')
 
 ## Renaming the trigger
 
-You may change the trigger using the `columnManagerTriggerAction()` method. The closure receives the trigger, an icon button labelled "Columns", and returns it changed. The trigger honours `label()`, which names the button for screen readers and titles the modal, and `icon()`, which takes an [icon name](/tables/columns/icon#using-icon-names). A closure that returns anything other than the trigger it was given throws an `InvalidArgumentException`:
+You may change the trigger using the `columnManagerTriggerAction()` method. The closure receives the trigger, an icon button labeled "Columns", and returns it changed. The trigger honors `label()`, which names the button for screen readers and titles the modal, and `icon()`, which takes an [icon name](/tables/columns/icon#using-icon-names). A closure that returns anything other than the trigger it was given throws an `InvalidArgumentException`:
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;

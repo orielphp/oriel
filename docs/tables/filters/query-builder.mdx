@@ -393,7 +393,7 @@ The interface is a list of rules, and the reader builds it one rule at a time. *
 
 Picking an attribute adds a rule with its first comparison already selected. The comparison is a dropdown that holds both directions of every comparison the attribute offers. Whatever the comparison needs appears beside it, and only then. "Is filled" needs nothing, "is month" shows a month list and "is after" shows a date field.
 
-**Add rule group** adds an OR group. A group holds two alternatives, shown one above the other and separated by "Or". Each alternative is its own list of rules joined by AND. An **Or** button adds a further alternative. Groups can hold groups, up to the nesting limit. Each is labelled with its position, such as "Rule group 2", or "Rule group 2.1.1" for a group inside it.
+**Add rule group** adds an OR group. A group holds two alternatives, shown one above the other and separated by "Or". Each alternative is its own list of rules joined by AND. An **Or** button adds a further alternative. Groups can hold groups, up to the nesting limit. Each is labeled with its position, such as "Rule group 2", or "Rule group 2.1.1" for a group inside it.
 
 <Frame>
   <img className="block dark:hidden" src="/images/tables/filters/query-builder/nested-groups.png" alt="Query builder with a Name contains api rule followed by a rule group of two alternatives, Budget is minimum 90000 or Status is Planned" />
@@ -517,7 +517,7 @@ Adds nothing to the shared methods. Offers `isTrue`, which inverts to "is false"
 
 - `multiple(bool $condition = true)` Treat the relation as a to-many and offer the count comparisons.
 - `emptyable(bool $condition = true)` Offer "is empty" and "is not empty". On by default when `multiple()` is set.
-- `selectable(string $titleAttribute)` Offer a record picker, labelled from the given column.
+- `selectable(string $titleAttribute)` Offer a record picker, labeled from the given column.
 - `optionsLimit(int $limit)` Most records the picker lists, 50 by default.
 - `searchable(bool $condition = true)` Fetch the picker's records as the reader types.
 - `preload(bool $condition = true)` Send the first page of a searchable picker with the table.

@@ -275,7 +275,7 @@ Oriel saves the created option through the cell's own edit endpoint, so the row'
 
 ### Disabling options
 
-You may grey an option out using the `disableOptionWhen()` method. The closure receives `$value`, `$label` and the row's `$record`. A disabled option stays listed, so a row that holds it still shows it. The reader cannot pick it, and the server refuses to write it:
+You may gray an option out using the `disableOptionWhen()` method. The closure receives `$value`, `$label` and the row's `$record`. A disabled option stays listed, so a row that holds it still shows it. The reader cannot pick it, and the server refuses to write it:
 
 ```php
 use Oriel\Oriel\Schema\Columns\SelectColumn;
@@ -599,7 +599,7 @@ These apply to `ToggleColumn`, `CheckboxColumn`, `SelectColumn` and `TextInputCo
 - `createOptionForm(array $components)` Fields of the form that creates an option.
 - `createOptionUrl(string|Closure $url)` Route the create form posts to.
 - `createOptionModalHeading(string|Closure $heading)` Heading of the create modal.
-- `disableOptionWhen(bool|Closure|null $callback, bool $merge = false)` Grey out options that match.
+- `disableOptionWhen(bool|Closure|null $callback, bool $merge = false)` Gray out options that match.
 - `rememberOptions(bool|Closure $condition = true)` Resolve the options once for every row.
 - `native(bool|Closure $condition = true)` Draw the browser's select.
 - `position(string|Closure|null $position)` Open the list on the `top` or the `bottom`.

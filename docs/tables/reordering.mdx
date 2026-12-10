@@ -136,7 +136,7 @@ The mode toggle in the table toolbar reads "Reorder rows" and swaps to "Done reo
 
 Each step is announced to screen readers: which row was lifted, which position it moved to and how many rows there are. Focus follows the row as it moves.
 
-A drag or a lifted row saves once, on drop, so walking a row across ten positions costs one request, and cancelling saves nothing. The rows move at once and are restored if the server refuses.
+A drag or a lifted row saves once, on drop, so walking a row across ten positions costs one request, and canceling saves nothing. The rows move at once and are restored if the server refuses.
 
 The mode lives in the page URL as `reordering=1`, so it survives the back button and can be shared. When the table has a `queryStringIdentifier()`, the parameter nests under its name, as in `?tasks[reordering]=1`.
 
@@ -178,7 +178,7 @@ Return the trigger you were given, modified. A trigger carries a label and an ic
 
 ## Using reordering with the rest of the table
 
-| While reordering | Behaviour |
+| While reordering | Behavior |
 | --- | --- |
 | Sorting | The table follows the sequence column and the header's sort controls are hidden. The reader's sort returns when the mode ends |
 | Filters and search | Stay active. The reader reorders what they are looking at |

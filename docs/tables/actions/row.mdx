@@ -164,7 +164,7 @@ Table::make('orders')
     ->recordActions([
         Action::make('Cancel')
             ->key('cancel')
-            ->tooltip(fn (array $record): string => $record['shipped'] ? 'Shipped orders cannot be cancelled' : 'Cancel '.$record['number'])
+            ->tooltip(fn (array $record): string => $record['shipped'] ? 'Shipped orders cannot be canceled' : 'Cancel '.$record['number'])
             ->disabled(fn (array $record): bool => $record['shipped'])
             ->color('danger')
             ->action('/orders/{key}/cancel')

@@ -41,7 +41,7 @@ Table::make('users')
   <img className="hidden dark:block" src="/images/tables/filters/overview/active-filters-dark.png" alt="Active filter chips reading Role: Admin and Verified: Verified users beside a Clear filters control" />
 </Frame>
 
-Every filter takes a name in `make()`. The name is its key in the URL and, for a select or ternary filter, the column it matches unless you say otherwise. By default, the label above the control is derived from the name: the part before any dot, with separators turned into spaces and the first word capitalised. So `published_at` reads "Published at". Set `label()` for another label.
+Every filter takes a name in `make()`. The name is its key in the URL and, for a select or ternary filter, the column it matches unless you say otherwise. By default, the label above the control is derived from the name: the part before any dot, with separators turned into spaces and the first word capitalized. So `published_at` reads "Published at". Set `label()` for another label.
 
 The sections below cover each filter type. [Filter layout](/tables/filters/layout) covers where the filter form appears and what its buttons say. A filter built from nested rules is a [query builder filter](/tables/filters/query-builder).
 
@@ -177,7 +177,7 @@ A [bulk action](/tables/actions/bulk) that acts on every matching row respects a
 
 ## Filtering by a relationship
 
-You may point a select filter at a related model instead of a fixed array using the `relationship()` method. The options are the related records, labelled by the attribute you name. Choosing one keeps the rows related to it:
+You may point a select filter at a related model instead of a fixed array using the `relationship()` method. The options are the related records, labeled by the attribute you name. Choosing one keeps the rows related to it:
 
 ```php
 use App\Models\User;
@@ -480,7 +480,7 @@ Filter::make('metadata')
     })
 ```
 
-A compound field nested inside another compound field is not supported. The table drops a value that the field does not recognise, so it never reaches your closure half formed.
+A compound field nested inside another compound field is not supported. The table drops a value that the field does not recognize, so it never reaches your closure half formed.
 
 ## Starting with a filter applied
 
