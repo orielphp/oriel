@@ -4,7 +4,7 @@ description: "Name a part of a page as a region so a table inside it pages, sort
 keywords: ["partial reload", "named region", "refresh part of page", "reload table only"]
 ---
 
-A region is a named part of a page that reloads on its own. Paging, sorting or filtering a table inside a region refetches that region and nothing else, so the form beside it is not rebuilt on the server and keeps what the reader has typed. These are page regions. The slots inside a table are [table regions](/tables/regions).
+A region is a named part of a page that reloads on its own. Paging, sorting or filtering a table inside a region refetches that region and nothing else. The form beside it is not rebuilt on the server and keeps what the reader has typed. These are page regions. The slots inside a table are [table regions](/tables/regions).
 
 Regions are opt-in. A page that declares none sends no extra props and reloads its whole envelope, as described in [Pages](/pages/overview#reloading-only-the-envelope).
 
@@ -62,7 +62,7 @@ class ProjectTasksPage extends Page
 
 The closure returns the same flat list of components that `content()` returns. Declare the table in `regions()`, not in `content()`. A region reload never calls `content()`, so the form above is not built, filled or queried.
 
-A region name is kebab case, such as `tasks` or `recent-orders`, because it becomes a key in the response and a segment of the partial reload request. The page throws for a placeholder with no matching declaration, a declaration that is never placed, and a region placed twice.
+A region name is kebab case, such as `tasks` or `recent-orders`. It becomes a key in the response and a segment of the partial reload request. The page throws for a placeholder with no matching declaration, a declaration that is never placed, and a region placed twice.
 
 ## Naming a region after its table
 

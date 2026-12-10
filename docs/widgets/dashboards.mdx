@@ -113,7 +113,7 @@ Route::get('/dashboard', DashboardPage::class)->name('dashboard');
 
 ## Adding header actions
 
-The `InteractsWithHeader` trait draws the heading, the subheading and the actions from `getHeaderActions()` above the body that `withHeader()` wraps, side by side from the `sm` breakpoint up. Any [action](/actions/overview) works there, including one that opens a modal. [Pages](/pages/overview#composing-a-page-header) lists the other hooks, including the widget bands.
+The `InteractsWithHeader` trait draws the heading, the subheading and the actions from `getHeaderActions()` above the body that `withHeader()` wraps. They sit side by side from the `sm` breakpoint up. Any [action](/actions/overview) works there, including one that opens a modal. [Pages](/pages/overview#composing-a-page-header) lists the other hooks, including the widget bands.
 
 ## Laying out the grid
 
@@ -136,7 +136,7 @@ Grid::make(3)->schema([
 ])
 ```
 
-A table on a dashboard is an ordinary [table](/tables/overview) with a `heading()`. In a grid it takes `columnSpan()`, `columnSpanFull()` and `columnStart()` like any other child. There is no separate table widget. A table returned from `getHeaderWidgets()` or `getFooterWidgets()` draws as a card, with the same surface, radius, ring and padding as a chart, and its heading, toolbar and pagination inside. A table placed in the page's own content keeps the frameless look of a list page.
+A table on a dashboard is an ordinary [table](/tables/overview) with a `heading()`. In a grid it takes `columnSpan()`, `columnSpanFull()` and `columnStart()` like any other child. There is no separate table widget. A table returned from `getHeaderWidgets()` or `getFooterWidgets()` draws as a card. The card has the same surface, radius, ring and padding as a chart, with the table's heading, toolbar and pagination inside. A table placed in the page's own content keeps the frameless look of a list page.
 
 ## Filtering the dashboard
 
@@ -310,7 +310,7 @@ class LiveTasksPage extends Page
 
 ### Stopping a poll
 
-A poll stops by itself in three cases. The browser tab goes into the background, and the poll resumes when the reader returns. The region leaves the page. An earlier reload is still in flight. A poll also slows down after an error: the interval doubles after each failure, up to eight times the one you declared, and resets on the first success.
+A poll stops by itself in three cases. The browser tab goes into the background, and the poll resumes when the reader returns. The region leaves the page. An earlier reload is still in flight. A poll also slows down after an error. The interval doubles after each failure, up to eight times the one you declared, and resets on the first success.
 
 To end a poll for good, pass a closure to `pollingInterval()` that returns `null` once the work it was watching is finished. Each tick builds the region again, so the closure runs again, and the browser drops its timer when the interval leaves the response:
 
@@ -325,7 +325,7 @@ Stat::make('Imported rows', 1284)
 
 ### Understanding the interval
 
-A region that keeps answering successfully lengthens its own interval, one step per run of four successes, to at most four times the one you declared. The lengthening resets when the reader comes back to the tab, and an error replaces it with the backoff above. The interval you declare is the shortest gap between fetches, not a promise of how often one happens. For a steadier cadence, declare a shorter interval.
+A region that keeps answering successfully lengthens its own interval. It takes one step per run of four successes, to at most four times the one you declared. The lengthening resets when the reader comes back to the tab, and an error replaces it with the backoff above. The interval you declare is the shortest gap between fetches, not a promise of how often one happens. For a steadier cadence, declare a shorter interval.
 
 ## Deferring slow stats
 

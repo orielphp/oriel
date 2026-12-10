@@ -8,7 +8,7 @@ Oriel's [application shell](/pages/shell), `OrielShell` in `@orielphp/vue3`, dra
 
 ## Sharing the navigation
 
-You may share the navigation by adding it to your Inertia middleware's shared props. It is a closure, so it runs once per full page visit and never on a partial reload that does not ask for it, such as a table sort:
+You may share the navigation by adding it to your Inertia middleware's shared props. It is a closure. It runs once per full page visit and never on a partial reload that does not ask for it, such as a table sort:
 
 ```php app/Http/Middleware/HandleInertiaRequests.php
 use Illuminate\Http\Request;
@@ -66,7 +66,7 @@ final class ProjectResource extends Resource
 }
 ```
 
-`$navigationIcon` names an icon in the renderer's icon registry, so register any Lucide icon you name there. An item with no icon, or with an icon the registry does not know, shows the first letter of its label when the sidebar is collapsed.
+`$navigationIcon` names an icon in the renderer's icon registry, so register any Lucide icon you name there. An item with no icon shows the first letter of its label when the sidebar is collapsed. So does an item whose icon the registry does not know.
 
 ## Listing a page
 
@@ -170,7 +170,7 @@ Every page sends its trail as the `orielBreadcrumbs` prop, which the shell draws
 | Edit | Projects, the record's title, Edit |
 | View | Projects, the record's title, View |
 
-The resource crumb links to the list. The record crumb appears only when the resource declares `$recordTitleAttribute`. It links to the view page when the resource has one and the policy allows `view`, else to the edit page when the policy allows `update`, else to nothing. A nested resource's trail starts with each parent's resource and record crumbs, outermost first. A parent with no record title is named by its model label.
+The resource crumb links to the list. The record crumb appears only when the resource declares `$recordTitleAttribute`. It links to the view page when the resource has one and the policy allows `view`. Otherwise it links to the edit page when the policy allows `update`. Otherwise it links to nothing. A nested resource's trail starts with each parent's resource and record crumbs, outermost first. A parent with no record title is named by its model label.
 
 The words "List", "Create", "Edit" and "View" are translated under the `oriel::resources` keys `breadcrumb_list`, `breadcrumb_create`, `breadcrumb_edit` and `breadcrumb_view`.
 

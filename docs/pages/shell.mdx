@@ -28,7 +28,7 @@ const { appearance, updateAppearance } = useAppearance();
 </template>
 ```
 
-On a wide screen the sidebar collapses to a rail of icons. On a phone it opens as a sheet from the header, three quarters of the screen wide and at most 24rem. An item with no icon reserves the icon's space when the sidebar is expanded and in the phone sheet, so its label lines up with the other labels. In the collapsed rail, that space shows the first letter of the label.
+On a wide screen the sidebar collapses to a rail of icons. On a phone it opens as a sheet from the header, three quarters of the screen wide and at most 24rem. An item with no icon reserves the icon's space when the sidebar is expanded and in the phone sheet. Its label then lines up with the other labels. In the collapsed rail, that space shows the first letter of the label.
 
 You may change every visible string, color and region. One exception is under [translating the labels](#translating-the-labels). You may also replace the chrome entirely and keep the data.
 
@@ -92,13 +92,13 @@ The `search` prop passes `label`, `placeholder`, `debounceMs`, `keyBindings`, `k
 
 ## Using the keyboard
 
-Cmd or Ctrl plus B collapses and expands the sidebar. While focus is in a field, such as an input, a textarea, a select or an editor, the chord belongs to the field, usually as bold, and the sidebar stays as it is.
+Cmd or Ctrl plus B collapses and expands the sidebar. While focus is in a field, such as an input, a textarea, a select or an editor, the chord belongs to the field, usually as bold. The sidebar stays as it is.
 
 Cmd or Ctrl plus K focuses the search field from anywhere, including from inside a field. It opens the collapsed sidebar or the phone sheet first. A field that already uses the chord keeps it: in the markdown editor it inserts a link. Pass your own `keyBindings` in `search` to use other chords, or `[]` to claim none. The hint at the end of the field shows the first binding. Set `keyBindingSuffix` to `false` in `search` to hide it.
 
 ## Limiting the content width
 
-By default, the shell holds the page to 80rem and centres it in the panel, so a table or a form does not stretch across a wide screen. The header row stays full width. You may change the limit for every page by passing `max-content-width` a `Width` token, or `full` for none:
+By default, the shell holds the page to 80rem and centres it in the panel. A table or a form then does not stretch across a wide screen. The header row stays full width. You may change the limit for every page by passing `max-content-width` a `Width` token, or `full` for none:
 
 ```vue
 <OrielShell max-content-width="5xl">
@@ -106,7 +106,7 @@ By default, the shell holds the page to 80rem and centres it in the panel, so a 
 </OrielShell>
 ```
 
-The tokens are `xs`, `sm`, `md`, `lg`, `xl`, `2xl`, `3xl`, `4xl`, `5xl`, `6xl`, `7xl` (the default), `screen` and `full`, the values of the PHP `Width` enum. A token outside that list is put on the wrapper as a class string, which your Tailwind build must see.
+The tokens are `xs`, `sm`, `md`, `lg`, `xl`, `2xl`, `3xl`, `4xl`, `5xl`, `6xl`, `7xl` (the default), `screen` and `full`. They are the values of the PHP `Width` enum. A token outside that list is put on the wrapper as a class string, which your Tailwind build must see.
 
 A page may declare its own width, which wins over the shell's. See [setting the content width](/pages/overview#setting-the-content-width).
 
@@ -177,7 +177,7 @@ If your layout already mounts either component, set `:mount-hosts="false"`. Othe
 
 ## Translating the labels
 
-The shell's own accessible names and chrome strings are English by default. You may replace any of them by passing `labels`. One pair stays English: the phone sheet's screen reader title "Sidebar" and description "Displays the mobile sidebar." come from the vendored sidebar component, which takes no prop for them:
+The shell's own accessible names and chrome strings are English by default. You may replace any of them by passing `labels`. One pair stays English. The phone sheet's screen reader title "Sidebar" and description "Displays the mobile sidebar." come from the vendored sidebar component, which takes no prop for them:
 
 ```vue
 <OrielShell :labels="{ main: 'Principal', toggleSidebar: 'Afficher la barre latérale', search: 'Rechercher' }">
@@ -243,13 +243,13 @@ const { groups, isActive } = useOrielNavigation();
 </template>
 ```
 
-It returns `groups` (in order, the ungrouped items first), `activeUrl` (the current item's URL, or `null`), `isActive(url)` and `breadcrumbs` (the page's trail, or an empty list). It reads the page props, so it works outside the shell. Your layout then mounts `OrielModalHost` and `OrielToaster` itself.
+It returns `groups`, in order with the ungrouped items first. It returns `activeUrl`, the current item's URL or `null`. It also returns `isActive(url)` and `breadcrumbs`, the page's trail or an empty list. It reads the page props, so it works outside the shell. Your layout then mounts `OrielModalHost` and `OrielToaster` itself.
 
 ## Limitations
 
 - Right to left is not supported. The sidebar is drawn on the left whatever the page's direction.
 - The sidebar widths are in rem, so they scale with an app whose root font size is not 16px.
-- While focus is in a field, your own window listener for Cmd or Ctrl plus B never hears the chord, and in a plain input the browser's own shortcut for it runs.
+- While focus is in a field, your own window listener for Cmd or Ctrl plus B never hears the chord. In a plain input the browser's own shortcut for it runs.
 - On a phone the sidebar trigger does not name the sheet it opens with `aria-controls`.
 - Groups cannot be collapsed.
 

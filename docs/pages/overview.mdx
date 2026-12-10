@@ -5,7 +5,7 @@ sidebarTitle: "Overview"
 keywords: ["login page", "custom page", "route", "simple page", "no sidebar", "page class", "inertia page"]
 ---
 
-A page is a class that returns its content from one method. You bind it to a route, and Oriel builds the envelope, renders the Inertia response and fills the document title, so a screen needs no controller. Reach for a controller only to build the envelope yourself, as in [rendering an envelope by hand](#rendering-an-envelope-by-hand).
+A page is a class that returns its content from one method. You bind it to a route. Oriel builds the envelope, renders the Inertia response and fills the document title, so a screen needs no controller. Reach for a controller only to build the envelope yourself, as in [rendering an envelope by hand](#rendering-an-envelope-by-hand).
 
 ```php app/Pages/LinkCheckPage.php
 use Oriel\Oriel\Page;
@@ -69,7 +69,7 @@ Route::get('/users', UsersPage::class)->name('users');
 - A `GET` at `/users/_oriel/tab-badges/{table}` that answers a table's [lazy tab badges](/resources/listing#adding-tabs).
 - A `POST` at `/users/_oriel/call/{action}` that runs an action's `action()` closure.
 
-The `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` methods apply to all six, so a guard on the page also guards every endpoint. Each endpoint takes the name you give with a suffix, so the page keeps the name you chose. The routes name the page as a class and method pair rather than a class string, so a legacy route group with a `namespace` does not prefix it.
+The `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` methods apply to all six, so a guard on the page also guards every endpoint. Each endpoint takes the name you give with a suffix, so the page keeps the name you chose. The routes name the page as a class and method pair rather than a class string. A legacy route group with a `namespace` therefore does not prefix it.
 
 A page bound with a plain `Route::get('/users', UsersPage::class)` draws too, without the five endpoints. Either way the page declares Laravel's controller middleware in the static `middleware()` method. It keeps a background read, such as a deferred region or a poll, from consuming a flashed notification meant for the next visit. A page that declares its own controller middleware merges `parent::middleware()` into what it returns.
 
@@ -80,19 +80,19 @@ The options endpoint serves the page's forms and tables as a resource's options 
 - A table action's select.
 - The select of an action outside any form or table, such as a header action's modal.
 
-The endpoint answers only for a select the page shows. It finds a select by name, so two forms or tables in the page's content, or in one region, with a searchable select of the same name throw a `LogicException`. Give one its own `optionsUrl()`, or move it into a region.
+The endpoint answers only for a select the page shows. It finds a select by name. Two forms or tables in the page's content, or in one region, with a searchable select of the same name throw a `LogicException`. Give one its own `optionsUrl()`, or move it into a region.
 
 A page registered with a plain `Route::get()` works until it holds a reactive form or modal. It then refuses to build, with a message saying that no route answers the `_oriel/reactive` endpoint. Its searchable selects need their own `optionsUrl()`, as anywhere outside a resource.
 
-A page also checks the routes its forms validate against. A `live()` field, a [wizard](/schemas/wizard) that checks its steps, and an action with `steps()` each send a Precognition request to the route their form or action submits to. When that route is one of yours and runs no `HandlePrecognitiveRequests` middleware, the page throws a `LogicException` naming the route, because the request would run your controller as a submission. A route whose controller answers Precognition requests itself says so with `withoutMiddleware(HandlePrecognitiveRequests::class)`.
+A page also checks the routes its forms validate against. A `live()` field sends a Precognition request to the route its form submits to. So does a [wizard](/schemas/wizard) that checks its steps, and an action with `steps()`. Suppose that route is one of yours and runs no `HandlePrecognitiveRequests` middleware. The page then throws a `LogicException` naming the route, because the request would run your controller as a submission. A route whose controller answers Precognition requests itself says so with `withoutMiddleware(HandlePrecognitiveRequests::class)`.
 
 ## Authorizing the page
 
-You may decide who reads the page by overriding the static `canAccess()` method. By default, it returns `true` and leaves the decision to your route middleware. The page asks it before it builds anything, on its own `GET` and on every route bound to the page class, and answers 403 when it returns `false`.
+You may decide who reads the page by overriding the static `canAccess()` method. By default, it returns `true` and leaves the decision to your route middleware. The page asks it before it builds anything, on its own `GET` and on every route bound to the page class. It answers 403 when the method returns `false`.
 
-A resource page's write routes are bound to the page class too. A `CreateRecord` or `EditRecord` whose `canAccess()` returns `false` also refuses its `store`, `update`, `destroy`, `restore` and `forceDestroy` routes, before the record is looked up and before anything is written. A relation manager's writes ask the `canAccess()` of the pages that host it.
+A resource page's write routes are bound to the page class too. A `CreateRecord` or `EditRecord` whose `canAccess()` returns `false` also refuses its `store`, `update`, `destroy`, `restore` and `forceDestroy` routes. It refuses them before the record is looked up and before anything is written. A relation manager's writes ask the `canAccess()` of the pages that host it.
 
-The reactive endpoint re-renders the page's content over `POST`, so an authorizer that names the ability after the HTTP verb would ask for a write there. `canAccess()` asks for the read on every request instead. A reader who may create but not view cannot read the page through a re-evaluation:
+The reactive endpoint re-renders the page's content over `POST`. An authorizer that names the ability after the HTTP verb would therefore ask for a write there. `canAccess()` asks for the read on every request instead. A reader who may create but not view cannot read the page through a re-evaluation:
 
 ```php app/Pages/LedgerPage.php
 use Illuminate\Support\Facades\Gate;
@@ -107,7 +107,7 @@ class LedgerPage extends Page
 }
 ```
 
-A middleware that names the ability after the verb still runs first, so it refuses a re-evaluation to a reader who may view but not create. Exempt the endpoint from that middleware and let `canAccess()` decide. A named page's route carries the `.oriel-reactive` suffix on its name.
+A middleware that names the ability after the verb still runs first. It refuses a re-evaluation to a reader who may view but not create. Exempt the endpoint from that middleware and let `canAccess()` decide. A named page's route carries the `.oriel-reactive` suffix on its name.
 
 ## Setting the title
 
@@ -192,7 +192,7 @@ Declare the prop in your wrapper page's `defineProps()` to read it. The names `e
 
 ## Wiring the client
 
-Every page renders the same Inertia component, `OrielPage`, which you wire once. [Getting started](/introduction/getting-started) covers the setup: a thin wrapper page that imports `OrielPage` from `@orielphp/vue3` and forwards `envelope`, `title` and `regions`, and a layout branch for it.
+Every page renders the same Inertia component, `OrielPage`, which you wire once. [Getting started](/introduction/getting-started) covers the setup. It needs a thin wrapper page that imports `OrielPage` from `@orielphp/vue3` and forwards `envelope`, `title` and `regions`. It also needs a layout branch for it.
 
 Pages read the component name from the `oriel.inertia.page_component` config key, which defaults to `OrielPage`. Change it only if your wrapper page lives under another name:
 
@@ -217,11 +217,11 @@ A page draws no navigation, menus, panels or breadcrumbs. Those belong to your l
 
 ## Drawing a page without the shell
 
-Extend `SimplePage` for a page drawn alone, such as a login page: centred in a card, with your brand above it, the page's heading on top and no sidebar. It renders its own Inertia component, `OrielSimplePage`, named by the `oriel.inertia.simple_page_component` config key, so your layout resolver can leave the shell out for it.
+Extend `SimplePage` for a page drawn alone, such as a login page. It is centred in a card, with your brand above it, the page's heading on top and no sidebar. It renders its own Inertia component, `OrielSimplePage`, named by the `oriel.inertia.simple_page_component` config key, so your layout resolver can leave the shell out for it.
 
 Override `getHeading()`, which defaults to the title, `getSubheading()` and `hasLogo()` to change the text above the form. Set `$maxWidth` or `$maxContentWidth` to a `Width` case for the card's width. It defaults to `Width::Large`. A class string, such as `'max-w-[40rem]'`, is used as it is, and your Tailwind build must see it.
 
-Override `hasFullWidthFormActions()` to span the form's buttons across the card, and `getFormActionsAlignment()` to place them. The static `SimplePage::formActionsAlignment()`, `alignFormActionsStart()`, `alignFormActionsCenter()` and `alignFormActionsEnd()` methods place the buttons of every simple page at once. A signed in reader gets a top bar above the card, with a skip link and the user menu, when your wrapper passes the reader as `user` (the shell's `OrielShellUser`). Set `$hasTopbar = false` to leave the top bar out.
+Override `hasFullWidthFormActions()` to span the form's buttons across the card, and `getFormActionsAlignment()` to place them. The static `SimplePage::formActionsAlignment()`, `alignFormActionsStart()`, `alignFormActionsCenter()` and `alignFormActionsEnd()` methods place the buttons of every simple page at once. Your wrapper may pass the signed in reader as `user` (the shell's `OrielShellUser`). The reader then gets a top bar above the card, with a skip link and the user menu. Set `$hasTopbar = false` to leave the top bar out.
 
 ### Building a login page
 
@@ -260,7 +260,7 @@ class LoginPage extends SimplePage
 }
 ```
 
-The wrapper page forwards `heading`, `subheading`, `hasLogo`, `hasTopbar`, `maxWidth`, `fullWidthFormActions` and `formActionsAlignment` to `OrielSimplePage` beside the envelope. It also passes your signed in reader as `user`, `labels` to translate the menu and skip link, and your brand in the `brand` slot or as `brand-name`:
+The wrapper page forwards `heading`, `subheading`, `hasLogo`, `hasTopbar`, `maxWidth`, `fullWidthFormActions` and `formActionsAlignment` to `OrielSimplePage` beside the envelope. It also passes your signed in reader as `user` and `labels` to translate the menu and skip link. Your brand goes in the `brand` slot or in `brand-name`:
 
 ```ts resources/js/app.ts
 createInertiaApp({
@@ -343,7 +343,7 @@ The header puts the heading and subheading on the left and the actions on the ri
 
 The `getHeaderWidgets()` method fills a band between the header and the body, and `getFooterWidgets()` fills a band after the body. Each band is a grid of two columns, which `getHeaderWidgetsColumns()` and `getFooterWidgetsColumns()` change. A band with nothing visible in it is not drawn.
 
-Every widget in a band is lazy. The page draws a placeholder in its place and fetches the band's widgets in one request when the band scrolls into view, or at once for a band already in view. A widget that throws draws its error while the others arrive. The placeholder takes the shape of what it stands for: a stat's card, a chart's card, or a card of 8rem for any other widget. A `Grid` of widgets gets one placeholder per widget on the grid's own columns. Nothing below moves when the widgets land.
+Every widget in a band is lazy. The page draws a placeholder in its place. It fetches the band's widgets in one request when the band scrolls into view, or at once for a band already in view. A widget that throws draws its error while the others arrive. The placeholder takes the shape of what it stands for: a stat's card, a chart's card, or a card of 8rem for any other widget. A `Grid` of widgets gets one placeholder per widget on the grid's own columns. Nothing below moves when the widgets land.
 
 Call `placeholderHeight('20rem')` on a widget whose height its kind does not predict. Give a widget's values as closures, such as `Stat::make('Revenue', fn () => ...)`, a stat's `description()` and `chart()`, and a chart's `labels()`, `dataset()` data and `options()`. Then its queries run only when the band loads, never for the placeholder. The page calls `getHeaderWidgets()` and `getFooterWidgets()` once per request, so a query in the method body itself runs on every request, the first paint included. Call `lazyLoaded(false)` on a widget to draw it with the page. A lazy table widget keeps its `queryStringIdentifier()` as its state identity, or takes its place in the band as one.
 
@@ -359,7 +359,7 @@ A table in `content()` that changes state rebuilds the whole envelope on the ser
 
 When a table on a page changes state with a sort, filter, search or page change, it refetches only the `envelope` prop. The other props are neither serialized nor sent, and their closures do not run. A table inside a [region](/pages/regions) narrows the reload to that region alone.
 
-The shared `oriel` bag that carries notifications and effects is sent on every one of these reloads, so a notification raised just before a sort still arrives. The page keeps its validation errors too, so sorting a table does not clear a form's errors beside it.
+The shared `oriel` bag that carries notifications and effects is sent on every one of these reloads. A notification raised just before a sort therefore still arrives. The page keeps its validation errors too, so sorting a table does not clear a form's errors beside it.
 
 This scoping comes from `OrielPage`. A table drawn by a bare `OrielRenderer` (see below) reloads every prop instead.
 
@@ -418,15 +418,15 @@ defineProps<{
 
 Give the nodes that sit in a list a `key()`, as `core-version` above, so the renderer updates them in place.
 
-A hand built envelope gets none of the page machinery. A `Region` in it throws, because there is no `regions` prop for the placeholder to read, and a table in it reloads every prop on a state change. Set the document title yourself with Inertia's `Head` component.
+A hand built envelope gets none of the page machinery. A `Region` in it throws, because there is no `regions` prop for the placeholder to read. A table in it reloads every prop on a state change. Set the document title yourself with Inertia's `Head` component.
 
-Mount one Oriel app per page. Each app generates its own ids, so two apps on the same page produce the same ids, and a label then points at whichever field rendered first. To show two independent surfaces, compose them into one app with a grid, a section or two regions.
+Mount one Oriel app per page. Each app generates its own ids. Two apps on the same page produce the same ids, and a label then points at whichever field rendered first. To show two independent surfaces, compose them into one app with a grid, a section or two regions.
 
 ## Method reference
 
 - `static route(string $uri, string $page, ?string $name = null)` Registers the page's `GET`, its reactive `POST` twin, its options `GET`, its columns `POST`, its tab badges `GET` and its action call `POST`. Returns a `PageRoutes` whose `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` apply to all six.
 - `static middleware(): array` Laravel controller middleware of the page. Merge `parent::middleware()` when you override it.
-- `static canAccess(): bool` Whether the reader may read the page, asked on the page's `GET` and on every route bound to it, a resource page's write routes included. `true` by default.
+- `static canAccess(): bool` Whether the reader may read the page. It is asked on the page's `GET` and on every route bound to it, a resource page's write routes included. `true` by default.
 - `protected static ?string $title` The document title. Defaults to the class name as a headline.
 - `getTitle()` The title the page sends: `$title`, or the class name as a headline without its `Page` suffix.
 - `protected function content(): array` The page body as a flat list of components. Required.

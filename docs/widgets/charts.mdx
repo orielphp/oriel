@@ -52,7 +52,7 @@ Chart::make('Projects')
 
 ## Computing the data when the chart is drawn
 
-The `labels()` method, the values of `dataset()` and `options()` also take a closure, which runs only when the chart is drawn. A page's header and footer widgets are lazy, so a chart given closures runs no query for its placeholder on the first paint, only on the request that draws it:
+The `labels()` method, the values of `dataset()` and `options()` also take a closure, which runs only when the chart is drawn. A page's header and footer widgets are lazy. A chart given closures therefore runs no query for its placeholder on the first paint, only on the request that draws it:
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
@@ -63,7 +63,7 @@ Chart::make('Projects created')
     ->dataset('Created', fn (): array => [4, 9, 7])
 ```
 
-Each closure runs once per draw. When the labels and a series come from one query, run the query in a method wrapped in Laravel's `once()`, so both closures share its result.
+Each closure runs once per draw. When the labels and a series come from one query, run the query in a method wrapped in Laravel's `once()`. Both closures then share its result.
 
 ## Plotting points
 
@@ -129,7 +129,7 @@ Chart::make('Revenue and margin')
     ->options(['scales' => ['y' => ['position' => 'left'], 'y1' => ['position' => 'right']]])
 ```
 
-A `backgroundColor` of your own replaces the fill, as one color or a list with one per value. A bar series is then outlined in that fill darkened by 20 percent, and a scatter series in the fill itself, unless you give a `borderColor`. Any other series keeps its series color as its outline, so a translucent area fill leaves its line clearly drawn. A line or scatter series fills its points with its outline. A slice chart's slices are parted by the card's color.
+A `backgroundColor` of your own replaces the fill, as one color or a list with one per value. A bar series is then outlined in that fill darkened by 20 percent. A scatter series is outlined in the fill itself. A `borderColor` of your own replaces either. Any other series keeps its series color as its outline, so a translucent area fill leaves its line clearly drawn. A line or scatter series fills its points with its outline. A slice chart's slices are parted by the card's color.
 
 To add behavior that is code, register a Chart.js plugin in the browser. Call `registerChartPlugins()` once, when your application starts. A plugin registered later reaches the next chart that is drawn, and a chart already on screen keeps what it was drawn with. Your plugins register after Oriel's own, so one of yours can replace a built-in:
 
