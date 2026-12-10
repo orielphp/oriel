@@ -1,6 +1,7 @@
 ---
 title: "Markdown editor"
-description: "A markdown writing field with a formatting toolbar, a server rendered preview and file attachments, stored as a plain markdown string."
+description: "Markdown writing field stored as a plain string. Covers the EasyMDE install, toolbar buttons, a server rendered preview, image attachments and Faker markdown for tests."
+keywords: ["markdown", "easymde", "md editor", "preview"]
 ---
 
 The markdown editor collects prose as markdown and stores it as a plain string. Reach for it when writers want formatting without a visual editor, and when the text will be displayed somewhere your application controls.
@@ -22,7 +23,7 @@ MarkdownEditor::make('description')
   <img className="hidden dark:block" src="/images/forms/markdown-editor/plain-dark.png" alt="Markdown editor labelled Description with a formatting toolbar, Write and Preview tabs, a placeholder and helper text" />
 </Frame>
 
-The value is a markdown string. Nothing converts it on the way in or out, so the column stores exactly what the writer typed. Labels, helper text and the other shared options are covered in [the forms overview](/forms/overview).
+The value is a markdown string. Nothing converts it on the way in or out, so the column stores exactly what the writer typed. [The forms overview](/forms/overview) covers the label, helper text and other options every field shares. For formatted content edited visually, use the [rich editor](/forms/rich-editor).
 
 ## Installing the editor
 
@@ -39,11 +40,11 @@ Import its stylesheet before Oriel's, so the editor picks up your theme tokens:
 @import '@orielphp/vue3/oriel.css';
 ```
 
-The renderer loads the library only when a markdown field is rendered, so an application with no markdown field never fetches it.
+The renderer loads the library only when it draws a markdown field, so an application with no markdown field never fetches it.
 
 ## Setting a placeholder and a height
 
-You may set the hint shown in the empty editor using `placeholder()`, and bound its height using `minHeight()` and `maxHeight()`:
+You may set the hint shown in the empty editor using the `placeholder()` method, and bound its height using `minHeight()` and `maxHeight()`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
@@ -55,11 +56,11 @@ MarkdownEditor::make('description')
     ->maxHeight('40rem')
 ```
 
-Both heights are CSS lengths. `minHeight()` defaults to `11.25rem`. `maxHeight()` is unset by default, which lets the editor grow with its content. Setting it makes the editor scroll instead.
+Both heights are CSS lengths. By default, `minHeight()` is `11.25rem` and `maxHeight()` is unset, so the editor grows with its content. Setting `maxHeight()` makes the editor scroll instead.
 
 ## Limiting the length
 
-You may call `minLength()` and `maxLength()`. When your form request [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema), they add `min:` and `max:` rules.
+You may limit the length using the `minLength()` and `maxLength()` methods. When your form request [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema), they add `min:` and `max:` rules.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
@@ -69,11 +70,11 @@ MarkdownEditor::make('description')
     ->maxLength(10000)
 ```
 
-Unlike a [textarea](/forms/textarea), the editor does not stop the writer typing past the limit. The server rule is what enforces it.
+Unlike a [textarea](/forms/textarea), the editor does not stop the writer typing past the limit. Only the server rule enforces it.
 
 ## Choosing the toolbar buttons
 
-`toolbarButtons()` takes a list of groups, and each group renders with a separator beside it:
+You may choose the buttons using the `toolbarButtons()` method. It takes a list of groups, and each group renders with a separator beside it:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
@@ -85,9 +86,9 @@ MarkdownEditor::make('description')
     ])
 ```
 
-The available buttons are `bold`, `italic`, `strike`, `link`, `heading`, `blockquote`, `codeBlock`, `bulletList`, `orderedList`, `table`, `attachFiles`, `undo` and `redo`. Naming any other button throws, so a typo surfaces while you write the schema.
+The available buttons are `bold`, `italic`, `strike`, `link`, `heading`, `blockquote`, `codeBlock`, `bulletList`, `orderedList`, `table`, `attachFiles`, `undo` and `redo`. Naming any other button throws.
 
-Without `toolbarButtons()`, the toolbar shows every button except `attachFiles`, which appears once attachments are configured. To adjust the default set instead of replacing it, use `disableToolbarButtons()` and `enableToolbarButtons()`:
+By default, the toolbar shows every button except `attachFiles`, which appears once attachments are configured. To adjust the default set instead of replacing it, use `disableToolbarButtons()` and `enableToolbarButtons()`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
@@ -96,11 +97,11 @@ MarkdownEditor::make('description')
     ->disableToolbarButtons(['table', 'undo', 'redo'])
 ```
 
-`disableAllToolbarButtons()` removes the toolbar entirely. The toolbar is a single stop in the tab order: once focus is inside it, the arrow keys move between buttons, and Home and End jump to either end.
+`disableAllToolbarButtons()` removes the toolbar. The toolbar is a single stop in the tab order. Once focus is inside it, the arrow keys move between buttons, and Home and End jump to either end.
 
 ## Adding a preview
 
-A preview needs an endpoint of yours that renders markdown into HTML. Point the field at it using `previewUsing()`. Without it, the editor has no preview control at all.
+A preview needs an endpoint of yours that renders markdown into HTML. Point the field at it using the `previewUsing()` method. Without it, the editor has no preview control.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
@@ -109,7 +110,7 @@ MarkdownEditor::make('description')
     ->previewUsing(route('projects.markdown.preview', absolute: false))
 ```
 
-The reader switches between the Write and Preview tabs. Each preview is a request to your endpoint, which hands the request to the field and returns the result:
+The reader switches between the Write and Preview tabs. Each preview is a request to your endpoint. The endpoint hands the request to the field and returns the result:
 
 ```php
 use Illuminate\Http\Request;
@@ -132,11 +133,11 @@ public function preview(Request $request)
 
 `renderPreview()` reads the markdown from the request, converts it and sanitizes the result. Build the field in your controller from the same declaration as the form, so the endpoint cannot drift from it.
 
-Raw HTML in the source is escaped, so a `<script>` block renders as visible text. A `javascript:` or `data:` link loses its `href` and keeps its text. Links are limited to `http`, `https` and `mailto`, images to `http` and `https`, and every link carries `rel="noopener noreferrer"`. Relative URLs are kept.
+Raw HTML in the source is escaped, so a `<script>` block renders as visible text. A `javascript:` or `data:` link loses its `href` and keeps its text. Links may use `http`, `https` or `mailto`, and images `http` or `https`. Every link carries `rel="noopener noreferrer"`. Relative URLs are kept.
 
 ## Accepting attachments
 
-Attachments need an endpoint of yours too. It receives a file and answers with a URL. Declare it using `fileAttachmentsUsing()`, whose second argument is the HTTP method (`post` by default; any other is sent as a `POST` carrying `_method`, which Laravel routes as that method), and narrow what it accepts using `fileAttachmentsAcceptedFileTypes()` and `fileAttachmentsMaxSize()`:
+Attachments need an endpoint of yours too. It receives a file and answers with a URL. Declare it using the `fileAttachmentsUsing()` method. Its second argument is the HTTP method, `post` by default. The editor sends any other method as a `POST` carrying `_method`, which Laravel routes as that method. Narrow what the endpoint accepts using `fileAttachmentsAcceptedFileTypes()` and `fileAttachmentsMaxSize()`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
@@ -147,9 +148,9 @@ MarkdownEditor::make('description')
     ->fileAttachmentsMaxSize(2048)
 ```
 
-The accepted types default to `image/png`, `image/jpeg`, `image/gif` and `image/webp`, and the size defaults to 12288 kilobytes. `fileAttachmentsMaxSize()` is in kilobytes. The types narrow the file picker. Both limits refuse a file in the browser once it is chosen, and `validateFileAttachment()` checks them again on the server, which is where they are enforced. An empty types list means any type is accepted.
+By default, the accepted types are `image/png`, `image/jpeg`, `image/gif` and `image/webp`, and the size limit is 12288 kilobytes. An empty types list means any type is accepted. The types narrow the file picker. Both limits refuse a file in the browser once it is chosen, and `validateFileAttachment()` checks them again on the server, which is where they are enforced.
 
-Your endpoint hands the request to the field. `validateFileAttachment()` checks the file against the declared types and size, and `saveUploadedFileAttachment()` stores it on the disk and in the directory you declared with `fileAttachmentsDisk()` and `fileAttachmentsDirectory()`, then returns the JSON the editor expects. The file is named after its content, and the default disk stands in when you declare none, with Laravel's private `local` disk replaced by `public`.
+Your endpoint hands the request to the field. `validateFileAttachment()` checks the file against the declared types and size. `saveUploadedFileAttachment()` stores it on the disk and in the directory you declared using `fileAttachmentsDisk()` and `fileAttachmentsDirectory()`, then returns the JSON the editor expects. The file is named after its content. Without a declared disk, the default disk applies, and Laravel's private `local` disk becomes `public`.
 
 ```php
 use Illuminate\Http\Request;
@@ -170,7 +171,7 @@ Attachments are always stored publicly, because the URL is written into the text
 
 The editor inserts `![name](url)` at the cursor. It uses image syntax for every file, so keep the accepted types to images. A file uploads the moment it is chosen, not when the form submits, because the URL lives inside the stored text and must keep working wherever that text is displayed. Abandoned drafts leave their files behind, so sweeping unreferenced attachments is your application's job.
 
-Attachments follow the endpoint: declaring one turns them on. `fileAttachments(false)` turns them off even when an endpoint is declared, and to disable them by omission, declare no endpoint.
+Declaring an endpoint turns attachments on. `fileAttachments(false)` turns them off even when an endpoint is declared.
 
 ## Filling from a record
 
@@ -188,7 +189,7 @@ Form::make('/projects/1')
 
 ## Validating the markdown
 
-Validate the markdown in your form request as you would any string, and see [validation](/forms/validation) for composing rules from the schema:
+You may validate the markdown in your form request as you would any string. [Validation](/forms/validation) covers composing rules from the schema:
 
 ```php
 public function rules(): array
@@ -201,7 +202,7 @@ public function rules(): array
 
 ## Rendering the stored markdown
 
-Oriel stores the markdown verbatim. To show it, call `markdown()` on a [text entry](/infolists/text-entry#displaying-markdown) or a [text column](/tables/columns/text#showing-markdown). It converts the markdown to HTML and sanitizes the result on the server, as the preview does.
+Oriel stores the markdown verbatim. To show it, call `markdown()` on a [text entry](/infolists/text-entry#displaying-markdown) or a [text column](/tables/columns/text#showing-markdown). It converts the markdown to HTML and sanitizes the result on the server, as the preview does:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -210,11 +211,11 @@ TextEntry::make('description')
     ->markdown()
 ```
 
-Treat the text as untrusted input everywhere else too: a writer typed it. Outside those two, convert it with the same safety settings and a sanitizer, never with Laravel's `Str::markdown()` defaults, which pass raw HTML and unsafe links through.
+Treat the text as untrusted input everywhere else too, because a writer typed it. Outside those two, convert it with the same safety settings and a sanitizer. Never use Laravel's `Str::markdown()` defaults, which pass raw HTML and unsafe links through.
 
 ## Generating fake content in tests
 
-You can generate markdown in factories and tests using Faker's `orielMarkdown()` method. Chain the blocks you want, then read the result using `toString()`:
+You may generate markdown in factories and tests using Faker's `orielMarkdown()` method. Chain the blocks you want, then read the result using `toString()`:
 
 ```php
 $content = fake()->orielMarkdown()
@@ -224,7 +225,7 @@ $content = fake()->orielMarkdown()
     ->toString();
 ```
 
-You can generate a complete article using `article()`. An article starts with an introductory paragraph followed by sections with level two headings. The `depth` argument, from 1 to 5, nests further sections under each one, one heading level deeper per step:
+You may generate a complete article using `article()`. An article starts with an introductory paragraph followed by sections with level two headings. The `depth` argument, from 1 to 5, nests further sections under each one, one heading level deeper per step:
 
 ```php
 $content = fake()->orielMarkdown()->article(depth: 2)->toString();
@@ -246,11 +247,11 @@ $content = fake()->orielMarkdown()
 $rendered = fake()->orielMarkdown()->paragraphs(2)->toRenderedHtml();
 ```
 
-All random values come from the Faker generator, so a seeded generator stays reproducible. The faker is macroable, so you can register your own fluent methods on it.
+All random values come from the Faker generator, so a seeded generator stays reproducible. The faker is macroable, so you may register your own fluent methods on it.
 
 ### Generating hostile content
 
-By default the faker produces only well formed markdown. Call `hostile()` to add a raw HTML block, raw inline HTML and `javascript:` link and image targets, so a test can assert that rendering strips them:
+By default, the faker produces only well formed markdown. If you would like a test to assert that rendering strips unsafe content, call `hostile()`. It adds a raw HTML block, raw inline HTML and `javascript:` link and image targets:
 
 ```php
 $faker = fake()->orielMarkdown()->hostile()->paragraphs(1);

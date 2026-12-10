@@ -1,9 +1,10 @@
 ---
 title: "Slider"
-description: "A draggable slider for picking a number or a range between two numbers, with steps, pips, tooltips, vertical tracks and several handles."
+description: "Draggable slider for picking a number or a range between two numbers. Covers min and max, steps, several handles, pips, tooltips, vertical tracks and non-linear scales."
+keywords: ["range slider", "noUiSlider", "min max", "price range"]
 ---
 
-The slider lets the reader drag a handle along a track to pick a number, or give it several handles to pick a range. A slider is never empty, because it always has a handle, so it is required by default and starts at its minimum unless you set a `default()`. Call `required(false)` to change that.
+The slider lets the reader drag a handle along a track to pick a number, or give it several handles to pick a range. A slider is never empty, because it always has a handle. It is required by default and starts at its minimum unless you set a `default()`. If you would like it optional, call `required(false)`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Slider;
@@ -23,11 +24,11 @@ Slider::make('rating')
   <img className="hidden dark:block" src="/images/forms/slider/plain-dark.png" alt="Slider labelled Minimum rating from 0 to 5 with the handle at 0, a value tooltip above the handle and a labelled mark at every step" />
 </Frame>
 
-Labels, helper text and the other shared options are covered in [the forms overview](/forms/overview).
+[The forms overview](/forms/overview) covers the label, helper text and other options every field shares.
 
 ## Installing noUiSlider
 
-The slider is drawn by [noUiSlider](https://refreshless.com/nouislider), an optional peer dependency of the renderer. Install the version the renderer is built against in the application that renders a slider:
+[noUiSlider](https://refreshless.com/nouislider) draws the slider. It is an optional peer dependency of the renderer. Install the version the renderer is built against in the application that renders a slider:
 
 ```bash
 npm install nouislider@15.8.1
@@ -37,7 +38,7 @@ You need no second stylesheet. The rules ship in `@orielphp/vue3/oriel.css` and 
 
 ## Setting the range and the step
 
-The range is 0 to 100 unless you say otherwise. Set both ends using `range()`, or one end at a time using `minValue()` and `maxValue()`. Set the distance between selectable values using `step()`:
+By default, the range is 0 to 100. You may set both ends using the `range()` method, or one end at a time using `minValue()` and `maxValue()`. `step()` sets the distance between selectable values:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Slider;
@@ -47,7 +48,7 @@ Slider::make('budget')
     ->step(50)
 ```
 
-Without a step, any value between the ends can be chosen. With one, the handle lands on the minimum plus a whole number of steps, and on the maximum itself when the End key is pressed. The server rules follow: a submitted value outside the range, or off the step, is refused.
+Without a step, the reader can choose any value between the ends. With one, the handle lands on the minimum plus a whole number of steps, and on the maximum itself when the End key is pressed. The server rules follow. A submitted value outside the range, or off the step, is refused.
 
 To allow any value and round what is chosen, give the number of decimal places using `decimalPlaces()`:
 
@@ -59,11 +60,11 @@ Slider::make('distance')
     ->decimalPlaces(1)
 ```
 
-The value is rounded to that many places before it is posted, and a submitted value with more places is refused rather than rounded. Tooltips show the value rounded the same way.
+The slider rounds the value to that many places before it posts. The server refuses a submitted value with more places instead of rounding it. Tooltips show the value rounded the same way.
 
 ## Keeping the handles off the ends
 
-You may keep every handle a distance from each end of the track using `rangePadding()`. The `min` and `max` rules move in with it:
+You may keep every handle a distance from each end of the track using the `rangePadding()` method. The `min` and `max` rules move in with it:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Slider;
@@ -82,11 +83,11 @@ Slider::make('distance')
   <img className="hidden dark:block" src="/images/forms/slider/padding-dark.png" alt="Slider labelled Distance from the centre with its handle held one unit in from the start of the track and helper text below" />
 </Frame>
 
-Pass two numbers to pad the start and the end differently, as in `rangePadding([1, 3])`. A slider with no default starts at the lowest value the padding allows.
+To pad the start and the end differently, pass two numbers, as in `rangePadding([1, 3])`. A slider with no default starts at the lowest value the padding allows.
 
 ## Using several handles
 
-Give the slider a list as its default and it draws one handle per value. The value is a list in the same order:
+You may add handles by giving the slider a list as its default. It draws one handle per value, and the value is a list in the same order:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Slider;
@@ -112,13 +113,13 @@ Slider::make('budget')
   <img className="hidden dark:block" src="/images/forms/slider/range-dark.png" alt="Slider labelled Nightly budget with two handles, the track filled between them, value tooltips and labelled marks at 0, 250, 500, 750 and 1000" />
 </Frame>
 
-The default decides the shape of the slider, and nothing the reader posts can change it. Save the value to a column cast to `array`. Each handle is named for assistive technology by the field's label and its position, as in "Nightly budget, 1 of 2".
+The default decides the shape of the slider, and nothing the reader posts can change it. Save the value to a column cast to `array`. Assistive technology names each handle by the field's label and its position, as in "Nightly budget, 1 of 2".
 
 The next sections show each option on a smaller example.
 
 ## Making the track vertical
 
-You may stand the track upright using `vertical()`:
+You may stand the track upright using the `vertical()` method:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Slider;
@@ -140,15 +141,15 @@ Slider::make('temperature')
   <img className="hidden dark:block" src="/images/forms/slider/vertical-dark.png" alt="Vertical slider labelled Pool temperature from 20 to 32 with a tooltip showing 26 and marks at both ends" />
 </Frame>
 
-A vertical track is 10rem tall and runs from bottom to top. Pass `rtl(false)` to run it from top to bottom instead.
+A vertical track is 10rem tall and runs from bottom to top. If you would like it to run from top to bottom, pass `rtl(false)`.
 
 ## Running right to left
 
-A horizontal track follows the page's `dir` attribute, so on a right to left page it runs right to left without being told. `rtl()` forces the direction either way.
+A horizontal track follows the page's `dir` attribute, so on a right to left page it runs right to left. `rtl()` forces the direction either way.
 
 ## Showing tooltips
 
-You may show the value above each handle using `tooltips()`. Given a list of booleans, it shows a tooltip only above the handles whose entry is `true`:
+You may show the value above each handle using the `tooltips()` method. Given a list of booleans, it shows a tooltip only above the handles whose entry is `true`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Slider;
@@ -160,7 +161,7 @@ Slider::make('budget')
 
 ## Filling the track
 
-`fillTrack()` colors parts of the track. The list has one entry per segment, which is one more than the number of handles, so `[false, true, false]` fills only the part between two handles. With no argument it fills the part before a single handle.
+You may color parts of the track using the `fillTrack()` method. The list has one entry per segment, which is one more than the number of handles, so `[false, true, false]` fills only the part between two handles. With no argument, it fills the part before a single handle.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Slider;
@@ -172,7 +173,7 @@ Slider::make('budget')
 
 ## Drawing pips
 
-Pips are the marks along the track. `pips()` draws them, and its mode chooses where the labelled ones fall:
+Pips are the marks along the track. You may draw them using the `pips()` method. Its mode chooses where the labelled ones fall:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Slider;
@@ -190,11 +191,11 @@ Slider::make('budget')
 - `PipsMode::Count` labels as many evenly spaced points as the number you give `pipsValues()`, at least 2.
 - `PipsMode::Values` labels the values that `pipsValues()` lists.
 
-The density is the spacing of the unlabelled marks, 10 unless you set it. You can also set the mode, density and values separately using `pipsMode()`, `pipsDensity()` and `pipsValues()`. Density, values and `steppedPips()` take effect only with a mode, from `pipsMode()` or `pips()`. On a non-linear track, `steppedPips()` rounds the labels to values the reader can select. Labels show the value rounded to a whole number.
+The density is the spacing of the unlabelled marks, 10 by default. You may also set the mode, density and values separately using `pipsMode()`, `pipsDensity()` and `pipsValues()`. Density, values and `steppedPips()` take effect only with a mode, from `pipsMode()` or `pips()`. On a non-linear track, `steppedPips()` rounds the labels to values the reader can select. Labels show the value rounded to a whole number.
 
 ## Keeping handles apart
 
-`minDifference()` and `maxDifference()` hold the handles at least or at most that far apart while the reader drags:
+You may hold the handles at least or at most a distance apart while the reader drags using the `minDifference()` and `maxDifference()` methods:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Slider;
@@ -209,7 +210,7 @@ A request that [composes its rules from the schema](/forms/validation#composing-
 
 ## Changing how the handles move
 
-`behavior()` takes one `Behavior` case or a list of them:
+You may change how the handles respond using the `behavior()` method. It takes one `Behavior` case or a list of them:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Slider;
@@ -231,7 +232,7 @@ Slider::make('budget')
 
 ## Using a non-linear track
 
-`nonLinearPoints()` bends the track, so a part of it can cover a wider span of values. Each key is a point along the track as a percentage, mapped to the value there, or to that value and the step until the next point:
+You may bend the track, so a part of it covers a wider span of values, using the `nonLinearPoints()` method. Each key is a point along the track as a percentage, mapped to the value there, or to that value and the step until the next point:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Slider;
@@ -247,7 +248,7 @@ The server cannot know the step of each section, so it derives no step rule on a
 
 ## Reacting to a change
 
-A slider changes its value when a drag ends, on a tap and on a key press, not at every step of a drag. A `live()` slider therefore sends one request per change. `live(onBlur: true)` behaves the same way, because a tap on the track moves the handle without focusing it, so no blur would follow.
+A slider changes its value when a drag ends, on a tap and on a key press, not at every step of a drag. A `live()` slider therefore sends one request per change. `live(onBlur: true)` behaves the same way, because a tap on the track moves the handle without focusing it, so no blur follows.
 
 ## Validating the value
 
@@ -256,19 +257,19 @@ A slider posts a number, or a list of numbers with one per handle. When your for
 - One handle: `required`, `numeric`, `min:` and `max:` at the lowest and highest values the handle can land on, a step rule (`integer` for a step of 1 on whole numbers counted from zero, `multiple_of:` for another whole step, a custom rule counting from the minimum otherwise), then `decimal:0,n` when you set `decimalPlaces()`.
 - Several handles: `required`, `array`, `list` and `size:n` on the key, plus a spacing rule from `minDifference()` and `maxDifference()`, and `numeric`, the bounds, the step and the decimal places on each value (`budget.*`).
 
-Rules you add with `rule()` or `rules()` are composed after these. A request that does not compose from the schema gets none of them, so write the rules yourself.
+Rules you add using `rule()` or `rules()` are composed after these. A request that does not compose from the schema gets none of them, so write the rules yourself.
 
-The value reaches `validated()` as a number, one per handle, even when a hand made request sends a string. See [receiving numbers as numbers](/forms/validation#receiving-numbers-as-numbers).
+The value reaches `validated()` as a number, one per handle, even when a hand made request sends a string. [Receiving numbers as numbers](/forms/validation#receiving-numbers-as-numbers) covers this.
 
 ## Using the keyboard
 
-Each handle is reached with Tab, moved with the arrow keys, moved by a larger step with Page Up and Page Down, and sent to either end with Home and End. On a vertical or right to left track the arrows turn with it. The helper text and any error describe the handle, and a disabled slider leaves the tab order. A finger on the track moves the handle instead of scrolling the page.
+Tab reaches each handle. The arrow keys move it, Page Up and Page Down move it by a larger step, and Home and End send it to either end. On a vertical or right to left track the arrows turn with it. The helper text and any error describe the handle, and a disabled slider leaves the tab order. A finger on the track moves the handle instead of scrolling the page.
 
 ## Limitations
 
-The wire carries data and never code, so a slider cannot format its pip labels or filter them. `pipsFormatter()` and `pipsFilter()` throw. Choose where labels fall using `pips()`, `pipsDensity()` and `pipsValues()`. `tooltips()` takes booleans only.
+A slider cannot format or filter its pip labels, because the wire carries data and never code. `pipsFormatter()` and `pipsFilter()` throw. Choose where labels fall using `pips()`, `pipsDensity()` and `pipsValues()`. `tooltips()` takes booleans only.
 
-A combination the browser could not draw throws while the form builds, with a message naming the field: a range with no room, a `step()` that is not above zero, a `fillTrack()` or `tooltips()` list of the wrong length, `Behavior::Fixed` without exactly two handles, a `maxDifference()` on one handle, unconstrained handles held apart, a padding wider than the range, and pip values that do not suit the mode.
+A combination the browser could not draw throws when the form builds, with a message naming the field. The combinations are a range with no room, a `step()` that is not above zero, a `fillTrack()` or `tooltips()` list of the wrong length, `Behavior::Fixed` without exactly two handles, a `maxDifference()` on one handle, unconstrained handles held apart, a padding wider than the range, and pip values that do not suit the mode.
 
 ## Method reference
 
@@ -290,7 +291,7 @@ A combination the browser could not draw throws while the form builds, with a me
 - `pipsValues(int|float|array|Closure|null $values)` Values or positions the mode labels.
 - `steppedPips(bool|Closure $condition = true)` Round labels to selectable values on a non-linear track.
 - `nonLinearPoints(array|Closure|null $points)` Map track percentages to values and steps.
-- `minDifference(int|Closure|null $minDifference = null)` Closest the handles may get. Browser only.
-- `maxDifference(int|Closure|null $difference = null)` Furthest the handles may get. Browser only.
+- `minDifference(int|Closure|null $minDifference = null)` Closest the handles may get.
+- `maxDifference(int|Closure|null $difference = null)` Furthest the handles may get.
 
 Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

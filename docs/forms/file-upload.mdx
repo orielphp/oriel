@@ -1,9 +1,10 @@
 ---
 title: "File upload"
-description: "Accept one or many files, validate and store them through an upload endpoint your app owns, and crop, edit and reorder images in the browser."
+description: "File upload field for one or many files, sent to an upload route your app owns. Covers validation, storing on a disk such as S3, private files, avatars and image cropping."
+keywords: ["S3", "disk", "storage", "avatar", "image upload", "private files", "signed url", "crop image", "dropzone"]
 ---
 
-The file upload field takes files from the reader and hands your form a signed token for each one. Your app writes the upload route that stores the file, and claims the token when the form is saved. Reach for it for documents, photos and avatars.
+The file upload field takes files from the reader and hands your form a signed token for each one. Your app writes the upload route that receives the file and claims the token when the form is saved. Reach for it for documents, photos and avatars.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -21,13 +22,13 @@ FileUpload::make('contract')
   <img className="hidden dark:block" src="/images/forms/file-upload/contract-dark.png" alt="File upload with a drop zone, a choose file button and helper text" />
 </Frame>
 
-Labels, helper text and the other shared options are covered in [the forms overview](/forms/overview).
+[The forms overview](/forms/overview) covers the label, helper text and other options every field shares.
 
 ## Writing the upload endpoint
 
-`uploadUrl()` is required: a field without it fails when the form is built. The route is yours, and so is whatever guards it. When the reader chooses a file, the field posts it to that route as `file`, together with the field's name as `field`. The route validates the file, stores it in a temporary location with `Upload::receive()`, and returns the descriptor that call produces. The `value` in that descriptor is the token, and the token is what the field holds.
+The `uploadUrl()` method is required. A field without it throws when the form is built. The route is yours, and so is whatever guards it. When the reader chooses a file, the field posts it to that route as `file`, together with the field's name as `field`.
 
-The form itself still submits as ordinary JSON. The token travels as a string beside every other field, so `live()` on an upload behaves as it does on a text input.
+The route validates the file, stores it in a temporary location using `Upload::receive()` and returns the descriptor that call produces. The `value` in that descriptor is the token, and the token is what the field holds. The form itself submits as ordinary JSON, with the token as a string beside every other field.
 
 ```php app/Http/Controllers/ContractUploadController.php
 namespace App\Http\Controllers;
@@ -61,7 +62,7 @@ class ContractUploadController extends Controller
 }
 ```
 
-The whitelist means the rules are chosen by your server and never looked up with a key the request supplied. Validate the file before calling `Upload::receive()`, because it stores whatever it is given. Register the route with the middleware your app needs:
+The whitelist means your server chooses the rules and never looks them up with a key the request supplied. Validate the file before calling `Upload::receive()`, because it stores whatever it is given. Register the route with the middleware your app needs:
 
 ```php routes/web.php
 use App\Http\Controllers\ContractUploadController;
@@ -72,11 +73,11 @@ Route::post('contracts/upload', ContractUploadController::class)
     ->name('contracts.upload');
 ```
 
-A file the endpoint rejects is reported beside that file, and the rest of the field keeps working. It does not land in the form's error bag.
+The field reports a file the endpoint rejects beside that file, and the rest of the field keeps working. The rejection does not land in the form's error bag.
 
 ### Validating against the field
 
-When the endpoint can build the same field the page draws, `validateUpload()` checks the file against what the field declares: `acceptedFileTypes()` (or `image()`), `maxSize()`, `minSize()` and `imageAspectRatio()`. It returns the file, or throws a `ValidationException` keyed `file`.
+If the endpoint can build the same field the page draws, call `validateUpload()`. It checks the file against what the field declares: `acceptedFileTypes()` (or `image()`), `maxSize()`, `minSize()` and `imageAspectRatio()`. It returns the file, or throws a `ValidationException` keyed `file`.
 
 ```php app/Http/Controllers/ContractUploadController.php
 namespace App\Http\Controllers;
@@ -103,16 +104,16 @@ class ContractUploadController extends Controller
 
 ## Configuring the temporary store
 
-Files wait in a temporary location between the upload and the save. The `uploads` block of `config/oriel.php` controls it:
+Files wait in a temporary location between the upload and the save. The `uploads` block of `config/oriel.php` controls that location:
 
-- `disk` is the filesystem disk. It falls back to `filesystems.default` when `null`.
+- `disk` is the filesystem disk. It is `filesystems.default` when `null`.
 - `directory` is the folder on that disk, `oriel-tmp` by default.
 - `ttl` is how many minutes an unclaimed upload stays claimable, 60 by default.
-- `preview_ttl` is how many minutes a signed preview link for a [private file](#showing-a-stored-file) stays valid. It defaults to `ttl`.
+- `preview_ttl` is how many minutes a signed preview link for a [private file](#showing-a-stored-file) stays valid. It is `ttl` when `null`.
 
 Point `disk` at a non-public disk. Otherwise an unclaimed upload is readable by anyone who knows its path for as long as its time to live lasts.
 
-A file nobody claims is removed by `oriel:prune-uploads`, which deletes every temporary upload older than `ttl`. Schedule it:
+The `oriel:prune-uploads` command deletes every temporary upload older than `ttl`. Schedule it:
 
 ```php routes/console.php
 use Illuminate\Support\Facades\Schedule;
@@ -122,7 +123,9 @@ Schedule::command('oriel:prune-uploads')->hourly();
 
 ## Validating the token
 
-Two places validate, and they check different things. The endpoint validates the file. Your form request validates the token with `SignedUpload`, which checks that your server issued it, that it has not expired and that it belongs to this field. An empty value passes, so `required` decides whether the upload is optional. A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) derives `SignedUpload`, and on a multiple field `array`, `min:` and `max:` from `minFiles()` and `maxFiles()`; a hand written request declares them as below. Do not put `file` or `mimes` on the field's key in the form request: the submitted value is a string, so those rules fail on every submit. See [validation](/forms/validation#validating-uploads) for the rules.
+Two places validate, and they check different things. The endpoint validates the file. Your form request validates the token using `SignedUpload`, which checks that your server issued it, that it has not expired and that it belongs to this field. An empty value passes, so `required` decides whether the upload is optional.
+
+A request that [composes its rules from the schema](/forms/validation#composing-rules-from-the-schema) derives `SignedUpload`, and on a multiple field `array`, `min:` and `max:` from `minFiles()` and `maxFiles()`. A hand written request declares them as below. Do not put `file` or `mimes` on the field's key in the form request. The submitted value is a string, so those rules fail on every submit. [Validation](/forms/validation#validating-uploads) lists the rules.
 
 ```php app/Http/Requests/ContractRequest.php
 namespace App\Http\Requests;
@@ -145,7 +148,7 @@ class ContractRequest extends FormRequest
 
 ## Storing the claimed file
 
-The token is not a path. Claiming it moves the file out of the temporary store and returns the path to save on your record. Do it wherever you handle the submit. On a resource, that is `handleRecordCreation()` for the create page and `handleRecordUpdate()` for the edit page, which is the one that receives the record.
+The token is not a path. Claiming it moves the file out of the temporary store and returns the path to save on your record. Claim it wherever you handle the submit. On a resource, that is `handleRecordCreation()` for the create page and `handleRecordUpdate()` for the edit page, which receives the record.
 
 ```php
 namespace App\Resources;
@@ -167,15 +170,39 @@ class ProjectResource extends Resource
 }
 ```
 
-`Upload::claim($token, $field, $disk, $directory, $record)` writes the file under a new random name, keeping the extension of the stored bytes rather than the one the reader chose. It throws if the token is forged, expired, issued for another field or points at a file that is gone.
+`Upload::claim($token, $field, $disk, $directory, $record)` writes the file under a new random name. It keeps the extension of the stored bytes, not the one the reader chose. It throws if the token is forged, expired, issued for another field or points at a file that is gone.
 
-A token an edit form minted for a record also names that record. The claim refuses it for any record but that one, and refuses it when you pass no `$record`, because a claim that does not say where the file lands cannot rule out a token carried over from another record's form. So pass the record you save onto wherever you claim for one. A token a create form minted names no record (nor does one a repeater item mints when the repeater is not a relationship, or one made with `Upload::retain()` by hand), and is claimed for any record or none. A file upload inside a relationship container, or inside a relationship repeater's item, is filled from the related record and names that one, so claim it with the related record, not the parent. A file upload in the modal of an action that has a record, a row action or a header action on a record page, filled by `fillForm()` or by `EditAction`'s default, names that record, so claim it with the record the action runs on. A `fillForm()` on an action with no record leaves its stored path unbound, as a create modal's does. A modal that has no record to name, a create modal or a bulk action's, mints a token that names none, and a field inside a builder block is not a record either. `Upload::isRetained($token, $field)` tells a retained token (a file the record already holds, which moves no bytes) from a pending one when your handler must treat them apart.
+### Storing on S3 or another disk
 
-Removing a file from the field never deletes anything on the server. An unclaimed upload is pruned by the command above, and a file your record still points at stays until you delete it. Delete the old file in the same handler that stores the new path, inside `DB::afterCommit()`: a resource page saves in a transaction, and a save that fails after the hook ran rolls the path back while a file deleted at once stays deleted. The claim has the same edge: a file the hook moved stays moved when the save fails, and the reader's next submit finds its token spent. Where that matters, verify the token in the hook with `Upload::verify($token, $field)`, keep it out of the data, and claim it inside `DB::afterCommit()`, writing the returned path onto the saved record there. The playground's project resource does this in `handleRecordCreation()` and `handleRecordUpdate()`.
+The `$disk` argument of `Upload::claim()` names any disk in `config/filesystems.php`, such as `s3`. The temporary store stays on the disk set in `config/oriel.php`. To show the stored file when you edit the record, call `disk()` on the field with the same disk name, as [showing a stored file](#showing-a-stored-file) describes.
+
+### Passing the record to a claim
+
+A token an edit form minted for a record also names that record. The claim refuses the token for any other record, and refuses it when you pass no `$record`. So pass the record you save onto wherever you claim for one.
+
+These tokens name no record, and a claim accepts them for any record or none:
+
+- A token a create form minted.
+- A token a repeater item mints when the repeater is not a relationship.
+- A token made by hand using `Upload::retain()`.
+- A token minted in a modal that has no record, such as a create modal or a bulk action's modal.
+
+These tokens name a record, so claim them with that record:
+
+- A file upload inside a relationship container or a relationship repeater's item names the related record, not the parent.
+- A file upload in the modal of an action that has a record, filled by `fillForm()` or by `EditAction`'s default, names the record the action runs on.
+
+A field inside a builder block is not a record. `Upload::isRetained($token, $field)` tells a retained token from a pending one when your handler must treat them apart. A retained token is a file the record already holds, and claiming it moves no bytes.
+
+### Deleting replaced files
+
+Removing a file from the field never deletes anything on the server. The prune command removes an unclaimed upload, and a file your record still points at stays until you delete it. Delete the old file in the same handler that stores the new path, inside `DB::afterCommit()`. A resource page saves in a transaction, so a save that fails after the hook ran rolls the path back while a file deleted at once stays deleted.
+
+The claim has the same edge. A file the hook moved stays moved when the save fails, and the reader's next submit finds its token spent. Where that matters, verify the token in the hook using `Upload::verify($token, $field)` and keep it out of the data. Claim it inside `DB::afterCommit()` and write the returned path onto the saved record there.
 
 ## Showing a stored file
 
-When the form is filled from a record, the field needs to know which disk the stored path lives on. Call `disk()` and the edit form shows the file's name and, for an image, a thumbnail. If the reader leaves the field alone, the same path comes back through `Upload::claim()` and no bytes move.
+When the form is filled from a record, the field needs to know which disk the stored path lives on. Call the `disk()` method and the edit form shows the file's name and, for an image, a thumbnail. If the reader leaves the field alone, the same path comes back through `Upload::claim()` and no bytes move.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -187,13 +214,13 @@ FileUpload::make('contract')
     ->openable()
 ```
 
-A private disk has no permanent URL, so `visibility('private')` tells the field to build a signed temporary URL for the link and the thumbnail. It accepts `public` (the default) and `private`. It only describes the disk: it does not change where `Upload::claim()` puts a file. A disk that cannot produce a temporary URL shows the filename without a link.
+A private disk has no permanent URL, so `visibility('private')` tells the field to build a signed temporary URL for the link and the thumbnail. The method accepts `public` (the default) and `private`. It only describes the disk and does not change where `Upload::claim()` puts a file. A disk that cannot produce a temporary URL shows the filename without a link.
 
 If a file lives somewhere `disk()` cannot describe, build the descriptors yourself and pass them to `files()`. Each is an `Oriel\Oriel\Uploads\UploadDescriptor`, and `Upload::retain($disk, $path, $field)` mints one for a stored path.
 
 ## Uploading several files
 
-Call `multiple()` to accept more than one file. The value becomes an array of tokens, and an error on one item, such as `attachments.1`, appears under the field.
+You may accept more than one file using the `multiple()` method. The value becomes an array of tokens, and an error on one item, such as `attachments.1`, appears under the field.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -206,15 +233,15 @@ FileUpload::make('attachments')
     ->disk('public')
 ```
 
-`maxFiles()` stops the reader from adding more files than that. Choosing too many at once shows a message beside the last file. `maxParallelUploads()` caps how many uploads run at the same time, and the rest wait their turn. Enforce the limit on the server too, with `max` on the array in your form request.
+`maxFiles()` stops the reader from adding more files than that. Choosing too many at once shows a message beside the last file. `maxParallelUploads()` caps how many uploads run at the same time, and the rest wait their turn. Enforce the limit on the server too, using `max` on the array in your form request.
 
-`minFiles()` is sent to the browser but not enforced there. Use `min` on the array in your form request. `maxFiles()`, `minFiles()`, `reorderable()` and `appendFiles()` throw on a field that is not `multiple()`.
+The browser does not enforce `minFiles()`. Use `min` on the array in your form request. `maxFiles()`, `minFiles()`, `reorderable()` and `appendFiles()` throw on a field that is not `multiple()`.
 
-By default, files chosen later appear before the earlier ones. Call `appendFiles()` to place them after.
+By default, files chosen later appear before the earlier ones. If you would like them placed after, call `appendFiles()`.
 
 ## Limiting file types and sizes
 
-`acceptedFileTypes()` takes MIME types, or families such as `image/*`. `image()` accepts every image type the browser names, SVG included, as Filament's does: with no `acceptedFileTypes()`, the check is `image/*`. An SVG can carry script, so on a public disk name the types you want with `acceptedFileTypes()` instead, for example `['image/png', 'image/jpeg', 'image/webp']`. `maxSize()` and `minSize()` are in kilobytes.
+You may limit the type using the `acceptedFileTypes()` method, which takes MIME types or families such as `image/*`. `image()` accepts every image type the browser names, SVG included. With no `acceptedFileTypes()`, its check is `image/*`. An SVG can carry script, so on a public disk name the types you want using `acceptedFileTypes()` instead, for example `['image/png', 'image/jpeg', 'image/webp']`. `maxSize()` and `minSize()` are in kilobytes.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -230,17 +257,19 @@ The type limits narrow the file picker, and all of them refuse a file in the bro
 
 ## Previewing, opening and downloading files
 
-An image shows a thumbnail while it uploads and when it is loaded from a record. Turn the thumbnail off with `previewable(false)`. `openable()` and `downloadable()` add a link to each file that has a URL: a stored file shown through `disk()` or `files()`, or an image picked on the page. SVG, HTML and other XML files, and files of unknown type, never get the open link, because a public disk would serve them from your origin.
+By default, an image shows a thumbnail while it uploads and when it is loaded from a record. `previewable(false)` turns the thumbnail off. `openable()` and `downloadable()` add a link to each file that has a URL: a stored file shown through `disk()` or `files()`, or an image picked on the page. SVG, HTML and other XML files, and files of unknown type, never get the open link, because a public disk would serve them from your origin.
 
-Settled files can be removed. `deletable(false)` hides the remove control, and a file still uploading can always be cancelled. `pasteable()` lets the reader paste an image from the clipboard while focus is in the field. It is on by default and turned off with `pasteable(false)`. `placeholder()` replaces the main line of the drop zone.
+The reader can remove settled files. `deletable(false)` hides the remove control, and a file still uploading can always be cancelled. By default, the reader can paste an image from the clipboard while focus is in the field, and `pasteable(false)` turns that off. `placeholder()` replaces the main line of the drop zone.
 
 ### Choosing a panel layout
 
-`panelLayout()` takes `integrated`, `compact`, `circle`, `compact circle` or `grid`. The default is `compact`. A grid draws each file as a tile, 1:1 unless you set `itemPanelAspectRatio()`. `panelAspectRatio()` and `itemPanelAspectRatio()` take a ratio written `1:1` or `1/1`, and the item one also takes a number. `imagePreviewHeight()` takes a length in `px`, `rem`, `em`, `vh` or `%`, such as `120px`, and applies to the `compact` and `integrated` layouts. A length or ratio in any other shape throws when the form is built.
+The `panelLayout()` method takes `integrated`, `compact`, `circle`, `compact circle` or `grid`. By default, the layout is `compact`. A grid draws each file as a tile, 1:1 unless you set `itemPanelAspectRatio()`.
+
+`panelAspectRatio()` and `itemPanelAspectRatio()` take a ratio written `1:1` or `1/1`, and the item one also takes a number. `imagePreviewHeight()` takes a length in `px`, `rem`, `em`, `vh` or `%`, such as `120px`, and applies to the `compact` and `integrated` layouts. A length or ratio in any other shape throws when the form is built.
 
 ### Reordering files
 
-On a `multiple()` field, `reorderable()` adds a drag handle and move up and move down buttons to each uploaded file. The order of the tokens in the submitted array is the order the reader chose, so store it as you receive it.
+On a `multiple()` field, the `reorderable()` method adds a drag handle and move up and move down buttons to each uploaded file. The order of the tokens in the submitted array is the order the reader chose, so store it as you receive it.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -269,7 +298,7 @@ FileUpload::make('photos')
 
 ## Uploading an avatar
 
-`avatar()` sets up a profile picture: it accepts images, crops them to a square, resizes them to 500 by 500 pixels without enlarging a smaller image, and draws the field as a circle. Combine it with `imageEditor()` to let the reader adjust the crop, and `circleCropper()` to save the edit masked to a circle as a PNG.
+The `avatar()` method sets up a profile picture. It accepts images, crops them to a square, resizes them to 500 by 500 pixels without enlarging a smaller image and draws the field as a circle. Combine it with `imageEditor()` to let the reader adjust the crop, and `circleCropper()` to save the edit masked to a circle as a PNG.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -294,9 +323,9 @@ FileUpload::make('avatar')
 
 These options run in the browser before the upload, so the endpoint still validates what it receives.
 
-`imageAspectRatio()` takes one ratio written `16:9` or `16/9`, or a list of them. An image that does not match is refused with a message beside it, unless the field crops or opens the editor. `automaticallyCropImagesToAspectRatio()` crops to the first ratio and throws when there is none.
+`imageAspectRatio()` takes one ratio written `16:9` or `16/9`, or a list of them. The field refuses an image that does not match, with a message beside it, unless the field crops or opens the editor. `automaticallyCropImagesToAspectRatio()` crops to the first ratio and throws when there is none.
 
-`automaticallyResizeImagesMode()` takes `cover`, `contain` or `force`. `automaticallyResizeImagesToWidth()` and `automaticallyResizeImagesToHeight()` take whole numbers of pixels and need a mode. `automaticallyUpscaleImagesWhenResizing()` and `orientImagesFromExif()` are on by default, act only while an image is cropped or resized, and are turned off with `false`. SVG and GIF files are never cropped or resized.
+`automaticallyResizeImagesMode()` takes `cover`, `contain` or `force`. `automaticallyResizeImagesToWidth()` and `automaticallyResizeImagesToHeight()` take whole numbers of pixels and need a mode. `automaticallyUpscaleImagesWhenResizing()` and `orientImagesFromExif()` are on by default and act only while an image is cropped or resized. Pass `false` to turn either off. SVG and GIF files are never cropped or resized.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -313,9 +342,11 @@ FileUpload::make('cover')
 
 ## Editing images in the browser
 
-`imageEditor()` adds an Edit button to each image. It opens a dialog that crops, rotates, flips and zooms the image (Reset puts the image and the crop back as they opened), then uploads the result as a new file through the same endpoint, so the edited file is validated like any other.
+You may add an Edit button to each image using the `imageEditor()` method. It opens a dialog that crops, rotates, flips and zooms the image. Reset puts the image and the crop back as they opened. The dialog uploads the result as a new file through the same endpoint, so the endpoint validates the edited file like any other.
 
-`imageEditorAspectRatioOptions()` lists the ratios the dialog offers, with `null` meaning no fixed ratio. The dialog offers a choice only when two or more ratios end up on the list, counting the ratio of an automatic crop. `imageEditorMode()` takes 1, 2 or 3, the cropper's view modes. `imageEditorEmptyFillColor()` fills any area the image does not cover, and takes a hex, `rgb()`, `hsl()` or lowercase named color. Together, `imageEditorViewportWidth()` and `imageEditorViewportHeight()` set the crop box's starting aspect ratio, and one alone does nothing. A resize target or crop ratio on the field takes precedence.
+`imageEditorAspectRatioOptions()` lists the ratios the dialog offers, with `null` meaning no fixed ratio. The dialog offers a choice only when two or more ratios end up on the list, counting the ratio of an automatic crop. `imageEditorMode()` takes 1, 2 or 3, the cropper's view modes.
+
+`imageEditorEmptyFillColor()` fills any area the image does not cover, and takes a hex, `rgb()`, `hsl()` or lowercase named color. Together, `imageEditorViewportWidth()` and `imageEditorViewportHeight()` set the crop box's starting aspect ratio, and one alone does nothing. A resize target or crop ratio on the field takes precedence.
 
 <Frame>
   <img className="block dark:hidden" src="/images/forms/file-upload/image-editor.png" alt="The image editor dialog with a round crop selection over the picture, its toolbar, the X, Y, width, height and rotation fields, Reset, Cancel and Save" />
@@ -324,7 +355,7 @@ FileUpload::make('cover')
 
 ### Opening the editor for the wrong shape
 
-Call `automaticallyOpenImageEditorForAspectRatio()` to open the editor as soon as a picked image does not match the required ratio. It enables the editor itself, in v5's crop only form: the image with Save and Cancel, without the tools, inputs, ratios and Reset, which `imageEditor()` beside it adds back. It needs a single file field with exactly one `imageAspectRatio()`, and throws when the form is built otherwise.
+If you would like the editor to open as soon as a picked image does not match the required ratio, call `automaticallyOpenImageEditorForAspectRatio()`. It enables the editor in a crop only form: the image with Save and Cancel, without the tools, inputs, ratios and Reset. Calling `imageEditor()` beside it adds those back. The method needs a single file field with exactly one `imageAspectRatio()`, and throws when the form is built otherwise.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -349,7 +380,7 @@ FileUpload::make('banner')
 
 ### Editing SVG files
 
-Saving an edited SVG produces a PNG. `confirmSvgEditing()` asks the reader to confirm first, and `editableSvgs(false)` turns SVG editing off, so an SVG shows a message instead of opening the dialog.
+Saving an edited SVG produces a PNG. `confirmSvgEditing()` asks the reader to confirm first. `editableSvgs(false)` turns SVG editing off, so an SVG shows a message instead of opening the dialog.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -362,11 +393,15 @@ FileUpload::make('logo')
 
 ## Handling the security of upload tokens
 
-A token is signed, so it cannot be forged or edited. It is bound to its field, so a token issued for `avatar` does not claim into `attachments`, and a token the edit form minted for a record is bound to that record too. A fresh upload's token stops being claimable when `ttl` passes, and the token for a file the record already holds never expires. It is not tied to the user who received it, so anyone holding a token can claim it within that time. Keep tokens out of logs and URLs, and put your authorization on the routes that mint and consume them.
+A token is signed, so nobody can forge or edit it. It is bound to its field, so a token issued for `avatar` does not claim into `attachments`. A token the edit form minted for a record is bound to that record too. A fresh upload's token stops being claimable when `ttl` passes, and the token for a file the record already holds never expires.
+
+A token is not tied to the user who received it, so anyone holding a token can claim it within that time. Keep tokens out of logs and URLs, and put your authorization on the routes that mint and consume them.
 
 ## Using options that are not supported
 
-Setters that choose where and under what name a file is stored throw when called, including `directory()`, `storeFiles()`, `storeFileNamesIn()`, `preserveFilenames()` and `moveFiles()`. Choose the directory in `Upload::claim()` and the name in your own handler. Hooks that replace the upload, URL or delete steps, such as `saveUploadedFileUsing()`, `getUploadedFileUsing()` and `deleteUploadedFileUsing()`, throw as well. Your endpoint and your save handler do those jobs. Direct to cloud and chunked uploads are not provided.
+Setters that choose where and under what name a file is stored throw when called: `directory()`, `storeFiles()`, `storeFileNamesIn()`, `preserveFilenames()`, `moveFiles()`, `fetchFileInformation()` and `preventFilePathTampering()`. Choose the directory in `Upload::claim()` and the name in your own handler.
+
+Hooks that replace the upload, URL, reorder or delete steps throw as well, such as `saveUploadedFileUsing()`, `getUploadedFileUsing()`, `getOpenableFileUrlUsing()` and `deleteUploadedFileUsing()`. So do `mimeTypeMap()` and the four layout position setters, such as `uploadButtonPosition()`. Your endpoint and your save handler do those jobs. Direct to cloud and chunked uploads are not provided.
 
 ## Method reference
 
