@@ -1,6 +1,6 @@
 ---
 title: "Toggle buttons"
-description: "Options drawn as buttons, for one choice or several. Covers colors, icons, tooltips, grid, inline and joined layouts, sizes and a yes or no shorthand."
+description: "Toggle buttons field for choosing one option or several, drawn as buttons. Covers colors, icons, tooltips, grid, inline and joined layouts, sizes and yes or no."
 keywords: ["segmented control", "button group", "pill select"]
 ---
 
@@ -16,7 +16,7 @@ ToggleButtons::make('status')
 
 The argument to `make()` is the field's name. It is the key the value is submitted under. [The forms overview](/forms/overview) covers the labels, helper text and other options every field shares.
 
-Underneath the buttons are native inputs: radios in a `radiogroup` when the field takes one value, and checkboxes in a group when it takes several. Each button is the label of its own input. Clicking, Tab and the arrow keys behave as they do in any radio group.
+Underneath the buttons are native inputs: radios in a `radiogroup` when the field takes one value, and checkboxes in a group when it takes several. Each button is the label of its own input. When the field takes one value, clicking, Tab and the arrow keys behave as they do in any radio group.
 
 ## Choosing one value or several
 
@@ -70,7 +70,7 @@ ToggleButtons::make('visibility')
 
 A color shows only on the selected option. The other buttons draw as outlines. An unknown color name draws the default style and logs a warning in the development build.
 
-A tooltip shows when the user hovers or focuses the button. On a disabled field, a button with a tooltip carries `aria-disabled` instead of the `disabled` attribute, because a disabled element cannot show a tooltip.
+A tooltip shows when the user hovers or focuses the button. A button with a tooltip on a disabled field or option carries `aria-disabled` instead of the `disabled` attribute. A disabled element cannot show a tooltip.
 
 ## Choosing a layout
 
@@ -101,7 +101,7 @@ The buttons fill down each column before the next. If you would like them to fil
 
 ### Stretching the buttons
 
-You may stretch each button using the `fullWidth()` method. In a grid each button fills its column, in an inline row the buttons fill the row, and a joined bar fills the width of the field.
+You may stretch each button using the `fullWidth()` method. In a grid each button fills its column. In an inline row the buttons fill the row, and a joined bar fills the width of the field.
 
 ### Setting the size
 
@@ -142,7 +142,7 @@ ToggleButtons::make('review')
 
 ## Using the yes or no shorthand
 
-You may offer a yes or no choice using the `boolean()` method. It declares the options `1` and `0` with the localized "Yes" and "No" labels, a success color and a check icon for yes, and a danger color and a cross icon for no. Call `colors()` or `icons()` after it to change them. Each replaces the whole map, so give both `1` and `0`.
+You may offer a yes or no choice using the `boolean()` method. It declares the options `1` and `0` with the localized "Yes" and "No" labels. Yes gets a success color and a check icon, and no gets a danger color and a cross icon. Call `colors()` or `icons()` after it to change them. Each replaces the whole map, so give both `1` and `0`.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;

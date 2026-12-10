@@ -1,6 +1,6 @@
 ---
 title: "Checkbox list"
-description: "Group of checkboxes for choosing any number of options, submitted as an array. Covers columns, option descriptions, search, select all and BelongsToMany syncing."
+description: "Checkbox list field for choosing several options, submitted as an array. Covers columns, descriptions, search, select all, limits and BelongsToMany syncing."
 keywords: ["many to many", "belongs to many", "multiple checkboxes", "pivot"]
 ---
 
@@ -18,7 +18,7 @@ The argument to `make()` is the field's name. It is the key the value is submitt
 
 ## Defining the options
 
-You may pass the `options()` method the same shapes a [select](/forms/select#defining-the-options) accepts: a map of value to label, a plain list of strings, a list of `value` and `label` pairs, a closure returning any of them, or an enum class.
+You may pass the `options()` method the same shapes a [select](/forms/select#defining-the-options) accepts. These are a map of value to label, a list of strings, a list of `value` and `label` pairs, a closure or an enum class. A closure returns one of the other shapes.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -129,7 +129,7 @@ The controls act on the options the user can see. With a search active, select a
 
 ## Loading options from a relationship
 
-You may offer the records of a `BelongsToMany` relationship as the options using the `relationship()` method. It takes the relation name, the attribute to show and an optional closure that receives the related query, so you can narrow or order the records. By default, the name is the field's own name, and the options are ordered by the title attribute unless your closure orders them. A relationship and `options()` are mutually exclusive.
+You may offer the records of a `BelongsToMany` relationship as the options using the `relationship()` method. It takes the relation name, the attribute to show and an optional closure. The closure receives the related query, so you can narrow or order the records. By default, the name is the field's own name, and the options are ordered by the title attribute unless your closure orders them. A relationship and `options()` are mutually exclusive.
 
 The list ticks the records the model holds and syncs the relationship when the form saves. It detaches the records you untick and attaches the records you tick. `pivotData()` is written on every pivot row that is kept or added. `getOptionLabelFromRecordUsing()` and `getOptionDescriptionFromRecordUsing()` build a label and a description from each record.
 
@@ -190,7 +190,7 @@ A disabled or hidden list keeps whatever the record already has. Any other relat
 
 You may gray out individual options using the `disableOptionWhen()` method. The closure receives each option's `$value` and `$label`. A disabled option stays listed but cannot be chosen, and select all and deselect all leave it as it is. A [composing request](/forms/validation#composing-rules-from-the-schema) leaves disabled values out of the derived `in` rule, so the server refuses them too.
 
-A relationship list with `disableOptionWhen()` throws, because its options are not listed for the server to check.
+A relationship list with `disableOptionWhen()` throws when it is serialized, because its options are not listed for the server to check.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;

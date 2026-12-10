@@ -1,6 +1,6 @@
 ---
 title: "Radio"
-description: "Group of radio buttons for choosing exactly one option, submitted as a scalar. Covers option descriptions, an inline layout, disabled options and a yes or no shorthand."
+description: "Radio buttons field for choosing exactly one option, submitted as a scalar. Covers option descriptions, inline layout, disabled options and a yes or no shorthand."
 keywords: ["radio buttons", "single choice", "yes no"]
 ---
 
@@ -18,7 +18,7 @@ The argument to `make()` is the field's name. It is the key the value is submitt
 
 ## Defining the options
 
-You may pass the `options()` method the same shapes a [select](/forms/select#defining-the-options) accepts: a map of value to label, a plain list of strings, a list of `value` and `label` pairs, a closure returning any of them, or an enum class.
+You may pass the `options()` method the same shapes a [select](/forms/select#defining-the-options) accepts. These are a map of value to label, a list of strings, a list of `value` and `label` pairs, a closure or an enum class. A closure returns one of the other shapes.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Radio;

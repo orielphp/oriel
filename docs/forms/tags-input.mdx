@@ -1,7 +1,7 @@
 ---
 title: "Tags input"
 keywords: ["chips", "tokens", "multi value text", "comma separated"]
-description: "Field for a short list of free text tags, submitted as an array of strings. Covers suggestions, split keys, colored and reorderable tags and per tag validation."
+description: "Tags input field for a short list of free text tags, submitted as an array of strings. Covers suggestions, split keys, colored and reorderable tags, per tag validation."
 ---
 
 The tags input collects a small open list of short strings, such as skills or keywords, that the user adds one at a time. The value is always an array of strings.
@@ -73,7 +73,7 @@ TagsInput::make('keywords')
     ->splitKeys([';', 'Tab'])
 ```
 
-The field splits pasted text on the keys that are a single character. `'Tab'` adds a typed tag but does not split a paste. When nothing is typed, `'Tab'` moves focus to the next field. With no single character key listed, the comma keeps splitting.
+The field splits pasted text on the keys that are a single character. `'Tab'` adds a typed tag but does not split a paste. When nothing is typed, `'Tab'` moves focus to the next field. With no single character key listed, the comma keeps adding and splitting.
 
 ## Styling the tags
 
