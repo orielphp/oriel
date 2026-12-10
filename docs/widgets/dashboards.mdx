@@ -1,6 +1,7 @@
 ---
 title: "Dashboards"
-description: "Build a dashboard as a page holding a grid of stats and charts, defer the slow parts and keep live numbers fresh on a timer."
+description: "Build a dashboard page from a grid of stats and charts: add header actions and filters, show the account widget, defer slow stats and refresh live numbers on a timer."
+keywords: ["widgets", "KPI", "metrics", "overview page", "live data", "polling"]
 ---
 
 A dashboard is a [page](/pages/overview) with a [grid](/schemas/grid) of [stats](/widgets/stats) and [charts](/widgets/charts) in it. There is no dashboard class to extend and no widget container.
@@ -97,7 +98,7 @@ Everything in `content()` runs on the server for every visit, so the numbers alw
 
 ## Registering the page
 
-Register a dashboard like any other page, with `Page::route()`.
+You may register a dashboard like any other page, using `Page::route()`:
 
 ```php routes/web.php
 use App\Pages\DashboardPage;
@@ -112,11 +113,11 @@ Route::get('/dashboard', DashboardPage::class)->name('dashboard');
 
 ## Adding header actions
 
-The `InteractsWithHeader` trait draws the heading, the subheading and the actions from `getHeaderActions()` above the body `withHeader()` wraps, side by side from the `sm` breakpoint up. Any [action](/actions/overview) works there, including one that opens a modal. [Pages](/pages/overview#composing-a-page-header) lists the other hooks, including the widget bands.
+The `InteractsWithHeader` trait draws the heading, the subheading and the actions from `getHeaderActions()` above the body that `withHeader()` wraps, side by side from the `sm` breakpoint up. Any [action](/actions/overview) works there, including one that opens a modal. [Pages](/pages/overview#composing-a-page-header) lists the other hooks, including the widget bands.
 
 ## Laying out the grid
 
-`Grid::make(3)` takes three columns from the `lg` breakpoint up and a single column below it, so a row of stats stacks on a phone. Put a chart in the same grid beside the tiles, or below the grid for a full width chart. `columnSpan()` and `columnSpanFull()` widen a child. [The grid page](/schemas/grid) covers breakpoints and spans.
+`Grid::make(3)` takes three columns from the `lg` breakpoint up and a single column below it, so a row of stats stacks on a phone. Put a chart in the same grid beside the tiles, or below the grid for a full width chart. The `columnSpan()` and `columnSpanFull()` methods widen a child. [The grid page](/schemas/grid) covers breakpoints and spans:
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
@@ -135,11 +136,11 @@ Grid::make(3)->schema([
 ])
 ```
 
-A table on a dashboard is an ordinary [table](/tables/overview) with a `heading()`, and in a grid it takes `columnSpan()`, `columnSpanFull()` and `columnStart()` like any other child. There is no separate table widget. A table returned from `getHeaderWidgets()` or `getFooterWidgets()` draws as a card, with the same surface, radius, ring and padding as a chart, and its heading, toolbar and pagination inside, as v5 frames a table widget. A table placed in the page's own content keeps the frameless look of a list page.
+A table on a dashboard is an ordinary [table](/tables/overview) with a `heading()`. In a grid it takes `columnSpan()`, `columnSpanFull()` and `columnStart()` like any other child. There is no separate table widget. A table returned from `getHeaderWidgets()` or `getFooterWidgets()` draws as a card, with the same surface, radius, ring and padding as a chart, and its heading, toolbar and pagination inside. A table placed in the page's own content keeps the frameless look of a list page.
 
 ## Filtering the dashboard
 
-Use the `HasFiltersForm` trait and declare the fields in `filtersForm()`. Place `$this->getFiltersForm()` where the filters belong in `content()`, and read the reader's choices from `$this->filters`, keyed by field name, wherever a widget needs them. A widget that ignores a filter simply does not read it.
+You may let the reader filter the dashboard using the `HasFiltersForm` trait. Declare the fields in `filtersForm()`, and place `$this->getFiltersForm()` where the filters belong in `content()`. Read the reader's choices from `$this->filters`, keyed by field name, wherever a widget needs them. A widget that ignores a filter does not read it:
 
 ```php app/Pages/ShopDashboardPage.php
 use App\Models\Order;
@@ -187,13 +188,15 @@ class ShopDashboardPage extends Page
 }
 ```
 
-The form has no button: each change visits the page again with the filters in the URL as `filters[startDate]`, keeping the rest of the query, so every widget is built for them, the reader's place on the page is kept, and the link can be shared. The page also keeps the filters in the session and reads them back on a visit whose URL carries none. To keep them out of the session, override `persistsFiltersInSession()` to return `false`. Values arrive as the query string carried them, except `true`, `false` and `null`, which come back typed. They are the reader's input, so treat them as you would any query parameter.
+The form has no button. Each change visits the page again with the filters in the URL as `filters[startDate]`, keeping the rest of the query. Every widget is built for the filters, the reader's place on the page is kept, and the link can be shared.
+
+The page also keeps the filters in the session and reads them back on a visit whose URL carries none. To keep them out of the session, override `persistsFiltersInSession()` to return `false`. Values arrive as the query string carried them, except `true`, `false` and `null`, which come back typed. They are the reader's input, so treat them as you would any query parameter.
 
 ## Greeting the reader
 
-`AccountWidget` is v5's account widget: the signed in reader's avatar, "Welcome", their name and a Sign out button that posts to the url you give, with the CSRF token. It reads `auth()->user()` and is left out for a guest, as v5's `canView()` is. Oriel owns no sign out route, so `logoutUrl()` is required. The avatar is the url you give `avatarUrl()`, else the user's `avatar_url` attribute, as v5's `getUserAvatarUrl()` reads it; a path is made absolute with `url()`, and with neither the initials are drawn.
+`AccountWidget` shows the signed in reader's avatar, "Welcome", their name and a Sign out button. The button posts to the url you give, with the CSRF token. The widget reads `auth()->user()` and is left out for a guest. Oriel owns no sign out route, so `logoutUrl()` is required. The avatar is the url you give `avatarUrl()`, else the user's `avatar_url` attribute. A path is made absolute with `url()`, and with neither the initials are drawn.
 
-`OrielInfoWidget::make()` is the counterpart of v5's `FilamentInfoWidget`: a section naming Oriel, the installed version and links to its documentation and source. Its `book-open` and `github` icons come from your icon registry.
+`OrielInfoWidget::make()` is a section naming Oriel, the installed version and links to its documentation and source. Its `book-open` and `github` icons come from your icon registry:
 
 ```php
 use Oriel\Oriel\Schema\Components\AccountWidget;
@@ -208,9 +211,9 @@ Grid::make(['md' => 2])->schema([
 
 ## Refreshing on a timer
 
-`pollingInterval()` on a `Stat`, a `Chart` or a `Table` makes its numbers re-read themselves. It takes a duration such as `'10s'` or `'750ms'`. Polling is off by default, and an interval under one second throws.
+You may make a `Stat`, a `Chart` or a `Table` re-read its numbers using the `pollingInterval()` method. It takes a duration such as `'10s'` or `'750ms'`. By default, polling is off, and an interval under one second throws.
 
-A poll reloads the [region](/pages/regions) its widget sits in, so a polling widget must be in a region. A polling widget placed anywhere else makes the page throw when it serializes. Mark where the region goes in `content()` and return its widgets from `regions()`.
+A poll reloads the [region](/pages/regions) its widget sits in, so a polling widget must be in a region. A polling widget placed anywhere else makes the page throw when it serializes. Mark where the region goes in `content()` and return its widgets from `regions()`:
 
 ```php app/Pages/LiveDashboardPage.php
 use App\Models\Project;
@@ -259,9 +262,9 @@ class LiveDashboardPage extends Page
   <img className="hidden dark:block" src="/images/widgets/dashboards/live-dark.png" alt="Two stat tiles in a live region, one counting open tasks and one counting featured projects" />
 </Frame>
 
-Each tick is an ordinary partial reload of that region, so your closure runs again and the numbers come from the database. A region with several polling widgets polls at the shortest interval among them, and the reload refreshes every widget in it.
+Each tick is a partial reload of that region, so your closure runs again and the numbers come from the database. A region with several polling widgets polls at the shortest interval among them, and the reload refreshes every widget in it.
 
-A table polls the same way, and a poll keeps the reader's sort, search and filters. A polling table pauses while the reader is reordering rows.
+A table polls the same way, and a poll keeps the reader's sort, search and filters. A polling table pauses while the reader is reordering rows:
 
 ```php app/Pages/LiveTasksPage.php
 use App\Models\Task;
@@ -307,9 +310,9 @@ class LiveTasksPage extends Page
 
 ### Stopping a poll
 
-A poll stops by itself when the browser tab goes into the background, resuming when the reader returns, when the region leaves the page, and while an earlier reload is still in flight. It also slows down after an error: the interval doubles after each failure, up to eight times the one you declared, and resets on the first success.
+A poll stops by itself in three cases. The browser tab goes into the background, and the poll resumes when the reader returns. The region leaves the page. An earlier reload is still in flight. A poll also slows down after an error: the interval doubles after each failure, up to eight times the one you declared, and resets on the first success.
 
-To end a poll for good, pass a closure to `pollingInterval()` that returns `null` once the work it was watching is finished. Each tick builds the region again, so the closure runs again, and the browser drops its timer when the interval leaves the response.
+To end a poll for good, pass a closure to `pollingInterval()` that returns `null` once the work it was watching is finished. Each tick builds the region again, so the closure runs again, and the browser drops its timer when the interval leaves the response:
 
 ```php
 use Oriel\Oriel\Schema\Components\Stat;
@@ -322,11 +325,11 @@ Stat::make('Imported rows', 1284)
 
 ### Understanding the interval
 
-A region that keeps answering successfully lengthens its own interval, one step per run of four successes, to at most four times the one you declared. The lengthening resets when the reader comes back to the tab, and an error replaces it with the backoff above. The interval you declare is therefore the shortest gap between fetches, not a promise of how often one happens. For a steadier cadence, declare a shorter interval.
+A region that keeps answering successfully lengthens its own interval, one step per run of four successes, to at most four times the one you declared. The lengthening resets when the reader comes back to the tab, and an error replaces it with the backoff above. The interval you declare is the shortest gap between fetches, not a promise of how often one happens. For a steadier cadence, declare a shorter interval.
 
 ## Deferring slow stats
 
-A stat whose query is slow can arrive after the rest of the page has painted. Return a `DeferredRegion` from `regions()` instead of a plain closure, and give the placeholder a skeleton to show meanwhile. The region's closure does not run on the first visit, so its queries cost the first paint nothing.
+A stat whose query is slow can arrive after the rest of the page has painted. Return a `DeferredRegion` from `regions()` instead of a plain closure, and give the placeholder a skeleton to show meanwhile. The region's closure does not run on the first visit, so its queries cost the first paint nothing:
 
 ```php app/Pages/ReportsPage.php
 use App\Models\Project;
@@ -367,7 +370,7 @@ class ReportsPage extends Page
 }
 ```
 
-A deferred region loads as soon as the page paints. Call `whenVisible()` on the `DeferredRegion` to load it only when the reader scrolls it into view, which suits a region far down a long page. A deferred region that also polls starts its timer once its content has arrived. Deferred regions have their own page.
+A deferred region loads as soon as the page paints. Call `whenVisible()` on the `DeferredRegion` to load it only when the reader scrolls it into view, which suits a region far down a long page. A deferred region that also polls starts its timer once its content has arrived. [Deferred regions](/advanced/deferred-regions) covers the rest.
 
 ## Adding widgets to a resource page
 
@@ -381,7 +384,7 @@ Dashboards have no class of their own. They use these:
 - `HasFiltersForm::getFiltersForm(): Form` The filters drawn as a live GET form, filled from `$filters`.
 - `HasFilters::$filters` The reader's filters, keyed by field name, or `null` when none are set.
 - `HasFilters::persistsFiltersInSession(): bool` Whether the filters are kept in the session. Defaults to `true`.
-- `Form::live(bool $onBlur = false, int|string|null $debounce = null, bool|Closure $condition = true)` Makes a GET form submit itself 150ms after its last change, with no submit button. v5's signature: `onBlur` and `debounce` are refused on a form.
+- `Form::live(bool $onBlur = false, int|string|null $debounce = null, bool|Closure $condition = true)` Makes a GET form submit itself 150ms after its last change, with no submit button. `onBlur` and `debounce` throw on a form.
 - `Form::statePath(?string $path)` Nests a GET form's fields under one query key.
 
 - `Stat::pollingInterval(string|Closure|null $interval)` Reloads the stat's region on a timer. See [stats](/widgets/stats#method-reference).
@@ -391,3 +394,6 @@ Dashboards have no class of their own. They use these:
 - `Region::skeleton(?string $height = null, ?int $lines = null)` Placeholder shown while a deferred region loads.
 - `DeferredRegion::make(Closure $factory)` Declares a region whose content loads after the first paint.
 - `DeferredRegion::whenVisible(bool $condition = true)` Loads the region when it scrolls into view.
+- `AccountWidget::logoutUrl(Closure|string $url)` The url Sign out posts to. Required.
+- `AccountWidget::avatarUrl(Closure|string|null $url)` The avatar. Defaults to the user's `avatar_url` attribute.
+- `OrielInfoWidget::make()` A section naming Oriel, its version and links.

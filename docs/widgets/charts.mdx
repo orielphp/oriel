@@ -1,6 +1,7 @@
 ---
 title: "Charts"
-description: "Draw bar, line, pie and other Chart.js charts from PHP, with several series, options, a data table, an empty state and polling."
+description: "Draw bar, line, pie, doughnut, radar, scatter and bubble charts with Chart: add series, Chart.js options, a data table, an empty state, and refresh the data on a timer."
+keywords: ["graph", "Chart.js", "bar chart", "line chart", "pie chart", "plot"]
 ---
 
 A chart draws one or more series of numbers. Reach for it on a [dashboard](/widgets/dashboards) when a trend or a split reads better as a picture than as a table.
@@ -14,7 +15,7 @@ Chart::make('Projects created')
     ->dataset('Created', [4, 9, 7, 12])
 ```
 
-`Chart::make()` takes a heading, which is required. The heading is the canvas's accessible name, so a chart without one throws. The chart type defaults to `bar`.
+`Chart::make()` takes a heading, which is required. The heading is the canvas's accessible name, so a chart without one throws. By default, the chart type is `bar`.
 
 <Note>
 Charts are drawn with [Chart.js](https://www.chartjs.org), an optional peer dependency of the renderer. Install it with `npm install chart.js`. Without it, a chart still renders its heading, its description and its data table, with the table already open.
@@ -22,7 +23,7 @@ Charts are drawn with [Chart.js](https://www.chartjs.org), an optional peer depe
 
 ## Choosing the chart type
 
-You may set the type using `chartType()`, which takes `bar`, `line`, `pie`, `doughnut`, `polarArea`, `radar`, `scatter` or `bubble`. Any other value throws. The method is `chartType()` and not `type()`, because every component already has a `type()` of its own.
+You may set the type using the `chartType()` method, which takes `bar`, `line`, `pie`, `doughnut`, `polarArea`, `radar`, `scatter` or `bubble`. Any other value throws. The method is `chartType()` and not `type()`, because every component already has a `type()` of its own:
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
@@ -35,9 +36,9 @@ Chart::make('Budget by status')
 
 ## Adding datasets
 
-Add a series with `dataset()`, which takes a label and a list of values. Every type except `scatter` and `bubble` plots one value per label, so each series needs as many values as `labels()` has entries. Write a gap as `null`.
+You may add a series using the `dataset()` method, which takes a label and a list of values. Every type except `scatter` and `bubble` plots one value per label, so each series needs as many values as `labels()` has entries. Write a gap as `null`.
 
-Call `dataset()` again for another series. The order of the calls is the order of the legend, which appears below every chart, a single series and a slice chart included, as in Filament. The optional third argument names a color. Without it, each series takes the next color in the palette. On a `pie`, `doughnut` or `polarArea` chart, a series without a color gives each slice the next color instead.
+Call `dataset()` again for another series. The order of the calls is the order of the legend, which appears below every chart, including a single series and a slice chart. The optional third argument names a color. Without it, each series takes the next color in the palette. On a `pie`, `doughnut` or `polarArea` chart, a series without a color gives each slice the next color instead:
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
@@ -51,7 +52,7 @@ Chart::make('Projects')
 
 ## Computing the data when the chart is drawn
 
-`labels()`, the values of `dataset()` and `options()` also take a closure, which runs only when the chart is drawn, as Filament's `getData()` runs when its widget renders. A page's header and footer widgets are lazy, so a chart given closures runs no query for its placeholder on the first paint, only on the request that draws it.
+The `labels()` method, the values of `dataset()` and `options()` also take a closure, which runs only when the chart is drawn. A page's header and footer widgets are lazy, so a chart given closures runs no query for its placeholder on the first paint, only on the request that draws it:
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
@@ -62,11 +63,11 @@ Chart::make('Projects created')
     ->dataset('Created', fn (): array => [4, 9, 7])
 ```
 
-Each closure runs once per draw. When the labels and a series come from one query, run it in a method wrapped in Laravel's `once()`, so both closures share its result.
+Each closure runs once per draw. When the labels and a series come from one query, run the query in a method wrapped in Laravel's `once()`, so both closures share its result.
 
 ## Plotting points
 
-`scatter` and `bubble` charts plot points instead of values and take no labels. A scatter point is `['x' => 2, 'y' => 3]`, and a bubble point adds `'r'` for its radius. Every coordinate must be a number.
+A `scatter` or `bubble` chart plots points instead of values and takes no labels. A scatter point is `['x' => 2, 'y' => 3]`, and a bubble point adds `'r'` for its radius. Every coordinate must be a number:
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
@@ -81,7 +82,7 @@ Chart::make('Estimate against actual')
 
 ## Describing and sizing the chart
 
-`description()` adds a line under the heading. The heading and the description together become the canvas's accessible name. `maxHeight()` caps the height of the canvas with any CSS length.
+You may add a line under the heading using the `description()` method. The heading and the description together become the canvas's accessible name. The `maxHeight()` method caps the height of the canvas with any CSS length:
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
@@ -101,7 +102,7 @@ Chart::make('Projects created')
 
 ## Passing options to Chart.js
 
-`options()` takes an array of Chart.js options. Each top level key replaces the renderer's own value for that key. Use it to hide the legend, set axis limits or change a tooltip. It takes an array of data only, never JavaScript.
+You may pass Chart.js options using the `options()` method. Each top level key replaces the renderer's own value for that key. Use it to hide the legend, set axis limits or change a tooltip. It takes an array of data only, never JavaScript:
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
@@ -115,7 +116,7 @@ Chart::make('Projects')
 
 ### Passing options to one series
 
-The fourth argument of `dataset()` takes Chart.js dataset options for that series alone. It is how you draw a mixed chart, an area chart or one with a second axis. The options sit under the keys `dataset()` sets itself, so `label` and `data` always win. A `backgroundColor` of your own replaces the fill, as one color or a list with one per value. As in Filament, a bar series is then outlined in that fill darkened by 20 percent and a scatter series in the fill itself, unless you give a `borderColor`; any other series keeps its series color as its outline, so a translucent area fill leaves its line clearly drawn. A line or scatter series fills its points with its outline. A slice chart's slices are parted by the card's color. The axis a series names goes in the chart's own `options()`.
+The fourth argument of `dataset()` takes Chart.js dataset options for that series alone. Use it to draw a mixed chart, an area chart or a chart with a second axis. The options sit under the keys `dataset()` sets itself, so `label` and `data` always win. The axis a series names goes in the chart's own `options()`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
@@ -128,7 +129,9 @@ Chart::make('Revenue and margin')
     ->options(['scales' => ['y' => ['position' => 'left'], 'y1' => ['position' => 'right']]])
 ```
 
-To add behaviour that is code, register a Chart.js plugin in the browser. Call `registerChartPlugins()` once, when your application starts. A plugin registered later reaches the next chart that is drawn, and a chart already on screen keeps what it was drawn with. Your plugins register after Oriel's own, so one of yours can replace a built-in.
+A `backgroundColor` of your own replaces the fill, as one color or a list with one per value. A bar series is then outlined in that fill darkened by 20 percent, and a scatter series in the fill itself, unless you give a `borderColor`. Any other series keeps its series color as its outline, so a translucent area fill leaves its line clearly drawn. A line or scatter series fills its points with its outline. A slice chart's slices are parted by the card's color.
+
+To add behavior that is code, register a Chart.js plugin in the browser. Call `registerChartPlugins()` once, when your application starts. A plugin registered later reaches the next chart that is drawn, and a chart already on screen keeps what it was drawn with. Your plugins register after Oriel's own, so one of yours can replace a built-in:
 
 ```ts
 import { registerChartPlugins } from '@orielphp/vue3';
@@ -139,7 +142,7 @@ registerChartPlugins(annotationPlugin);
 
 ## Showing the data as a table
 
-Every chart renders its numbers a second time as a real table, for readers who cannot see the canvas. By default the table is in the page for screen readers and has no visible control. Call `dataTable()` to show it as a "View as data table" disclosure under the chart.
+Every chart renders its numbers a second time as a real table, for readers who cannot see the canvas. By default, the table is in the page for screen readers and has no visible control. You may show it as a "View as data table" disclosure under the chart using the `dataTable()` method:
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
@@ -158,11 +161,11 @@ Chart::make('Tasks completed')
   <img className="hidden dark:block" src="/images/widgets/charts/data-table-dark.png" alt="Line chart with its data table disclosure open beneath it" />
 </Frame>
 
-`dataTable(false)` removes the table altogether. Do that only when the surrounding page gives the same numbers in text, since the canvas alone is invisible to a screen reader.
+`dataTable(false)` removes the table altogether. Do that only when the surrounding page gives the same numbers in text, because the canvas alone is invisible to a screen reader.
 
 ## Collapsing a chart
 
-`collapsible()` lets the reader fold the chart away under its heading. `collapsed()` starts it folded and implies `collapsible()`.
+You may let the reader fold the chart away under its heading using the `collapsible()` method. The `collapsed()` method starts the chart folded and implies `collapsible()`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
@@ -184,7 +187,7 @@ Chart::make('Tasks completed')
 
 ## Writing the empty state
 
-A chart whose series are all empty shows an empty state in place of the canvas, and needs no `labels()`. `emptyStateHeading()`, `emptyStateDescription()` and `emptyStateIcon()` set its words and its icon. When you leave the heading unset, the chart uses a localized default. There is no default icon.
+A chart whose series are all empty shows an empty state in place of the canvas, and needs no `labels()`. You may set its words and icon using the `emptyStateHeading()`, `emptyStateDescription()` and `emptyStateIcon()` methods. By default, the heading is a localized text, and there is no icon:
 
 ```php
 use Oriel\Oriel\Schema\Components\Chart;
@@ -209,18 +212,18 @@ One empty series beside a series with data throws, because it would draw a pictu
 
 ## Catching malformed data
 
-A chart checks its own data when the page serializes, and throws instead of drawing something plausible, in these cases:
+A chart checks its own data when the page serializes. It throws instead of drawing something plausible in these cases:
 
-- no `dataset()` at all, or no `labels()` on a chart that plots one value per label and has a series with values (a chart whose series are all empty needs no labels);
-- one empty series beside a series with data;
-- a series whose length differs from the labels;
-- a value that is not a number or `null`;
-- a `scatter` or `bubble` point missing a numeric `x`, `y` or (for `bubble`) `r`;
-- an unknown chart type.
+- There is no `dataset()`, or no `labels()` on a chart that plots one value per label and has a series with values. A chart whose series are all empty needs no labels.
+- One empty series sits beside a series with data.
+- A series has a different length from the labels.
+- A value is neither a number nor `null`.
+- A `scatter` or `bubble` point misses a numeric `x`, `y` or, for `bubble`, `r`.
+- The chart type is unknown.
 
 ## Refreshing on a timer
 
-You may re-read a chart's data on a timer using `pollingInterval()`. It takes a duration such as `'30s'`, polling is off by default, and an interval under one second throws. A polling chart must sit inside a region. [Dashboards](/widgets/dashboards#refreshing-on-a-timer) shows how to set that up.
+You may re-read a chart's data on a timer using the `pollingInterval()` method. It takes a duration such as `'30s'`. By default, polling is off, and an interval under one second throws. A polling chart must sit inside a region. [Dashboards](/widgets/dashboards#refreshing-on-a-timer) shows the setup.
 
 ## Method reference
 

@@ -1,6 +1,7 @@
 ---
 title: "Stats"
-description: "Show a headline number with a label, a supporting line, an icon, a trend line and an optional link, and keep it fresh on a timer."
+description: "Show a headline number with Stat: add a supporting line, icon, sparkline trend, link or action, style the value, compute it when drawn, and refresh it on a timer."
+keywords: ["KPI", "metric", "number card", "counter", "sparkline"]
 ---
 
 A stat is a tile that shows one number under a label. Reach for it to put totals and counts at the top of a [dashboard](/widgets/dashboards) or a list page.
@@ -11,7 +12,7 @@ use Oriel\Oriel\Schema\Components\Stat;
 Stat::make('Open projects', 42)
 ```
 
-`Stat::make()` takes a label and a value, in that order. The value may be a number or a string. Oriel shows whichever you gave it, so format on the server, where you know the locale and the currency:
+`Stat::make()` takes a label and a value, in that order. The value may be a number or a string. Oriel shows whichever you give it, so format on the server, where you know the locale and the currency:
 
 ```php
 use Oriel\Oriel\Schema\Components\Stat;
@@ -21,7 +22,7 @@ Stat::make('Budget committed', '$'.number_format(184500))
 
 ## Adding a supporting line
 
-You may add a second line under the value using `description()`, and put an icon beside it using `descriptionIcon()`. The icon sits after the text by default. Pass `IconPosition::Before` to move it to the leading edge.
+You may add a second line under the value using the `description()` method, and put an icon beside it using `descriptionIcon()`. By default, the icon sits after the text. Pass `IconPosition::Before` to move it to the leading edge:
 
 ```php
 use Oriel\Oriel\Schema\Components\Stat;
@@ -48,7 +49,7 @@ Stat::make('Tasks done', 37)
 
 ## Coloring a tile
 
-`color()` colors the supporting line and the sparkline, as in Filament; the value keeps the text color. `descriptionColor()` colors only the supporting line and `chartColor()` only the sparkline, each over `color()`. `icon()` puts a separate icon in the tile's top corner, and `iconColor()` colors it; the tile's color does not reach it. Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`.
+You may color the supporting line and the sparkline using the `color()` method. The value keeps the text color. The `descriptionColor()` method colors only the supporting line, and `chartColor()` only the sparkline, each over `color()`. The `icon()` method puts a separate icon in the tile's top corner, and `iconColor()` colors it. The tile's color does not reach that icon. The colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Stat;
@@ -66,7 +67,7 @@ Stat::make('Budget committed', '$'.number_format((float) Project::query()->sum('
 
 ## Styling the value
 
-`badge()`, `weight()` and `size()` style the value the way they style a [table column](/tables/columns/text) or an [infolist entry](/infolists/text-entry). `badge()` wraps the value in a bordered chip, `weight()` takes a `FontWeight` and `size()` takes a `TextSize` (`xs`, `sm`, `md` or `lg`). Without a size, the value is drawn larger than `lg`.
+The `badge()`, `weight()` and `size()` methods style the value as they style a [table column](/tables/columns/text) or an [infolist entry](/infolists/text-entry). `badge()` wraps the value in a bordered chip, `weight()` takes a `FontWeight` and `size()` takes a `TextSize`, which is `xs`, `sm`, `md` or `lg`. By default, the value is drawn larger than `lg`:
 
 ```php
 use Oriel\Oriel\Schema\Components\Stat;
@@ -78,7 +79,7 @@ Stat::make('Overdue', 6)
 
 ## Adding a trend line
 
-You may draw a sparkline under the value by passing a flat list of numbers to `chart()`. The line takes the color you pass to `chartColor()`, else the tile's color, else gray, as in Filament, over a light tint of the same color. A list whose numbers are all the same draws a flat line along the bottom.
+You may draw a sparkline under the value by passing a flat list of numbers to the `chart()` method. The line takes the color you pass to `chartColor()`, else the tile's color, else gray, over a light tint of the same color. A list of identical numbers draws a flat line along the bottom:
 
 ```php
 use Oriel\Oriel\Schema\Components\Stat;
@@ -96,7 +97,7 @@ Stat::make('Tasks done', Task::query()->where('done', true)->count())
   <img className="hidden dark:block" src="/images/widgets/stats/chart-dark.png" alt="Stat tile with a green supporting line and a sparkline beneath it" />
 </Frame>
 
-Pass `null` to omit the sparkline. An empty list throws, and so does a list that holds anything other than numbers. The sparkline is decorative and hidden from screen readers, since the label and the value already carry the information.
+Pass `null` to omit the sparkline. An empty list throws, and so does a list that holds anything other than numbers. The sparkline is decorative and hidden from screen readers, because the label and the value already carry the information.
 
 <Note>
 The sparkline is drawn with [Chart.js](https://www.chartjs.org), an optional peer dependency of the renderer. Install it with `npm install chart.js`. Without it, the tile still shows its label, value and description, and omits the line.
@@ -104,7 +105,7 @@ The sparkline is drawn with [Chart.js](https://www.chartjs.org), an optional pee
 
 ## Linking a tile
 
-You may turn the value into a link using `url()`. Pass `true` as the second argument, or call `openUrlInNewTab()`, to open it in a new tab. A stat has no record, so a `{key}` placeholder in the URL throws.
+You may turn the value into a link using the `url()` method. Pass `shouldOpenInNewTab: true`, or call `openUrlInNewTab()`, to open the link in a new tab. A stat has no record, so a `{key}` placeholder in the URL throws:
 
 ```php
 use Oriel\Oriel\Schema\Components\Stat;
@@ -113,11 +114,11 @@ Stat::make('Open projects', 42)
     ->url('/projects?status=active', shouldOpenInNewTab: true)
 ```
 
-A tile takes a link or an action, not both. Setting both throws.
+A tile takes a link or an action. Setting both throws.
 
 ## Adding an action
 
-You may attach an [action](/actions/overview) to a tile using `action()`. It renders at the bottom of the tile.
+You may attach an [action](/actions/overview) to a tile using the `action()` method. It renders at the bottom of the tile:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -127,7 +128,7 @@ Stat::make('Open projects', 42)
     ->action(Action::make('View all')->url('/projects'))
 ```
 
-An action with a closure runs on the page's call route, as a table column's cell action does. The tile sits in the page's content or in a declared region, and the closure receives the page, the action's arguments and its modal form's data. A tile has no record, so a closure asking for `$record` gets none. A hidden or disabled action answers 404, and one whose `authorize()` refuses answers 403. A stat is Oriel's own surface here: Filament v5's `Stat` has no `action()`.
+An action with a closure runs on the page's call route, as a table column's cell action does. The tile must sit in the page's content or in a declared region. The closure receives the page, the action's arguments and its modal form's data. A tile has no record, so a closure asking for `$record` gets none. A hidden or disabled action answers 404, and one whose `authorize()` refuses answers 403.
 
 ```php app/Pages/ProjectsDashboard.php
 use Oriel\Oriel\Page;
@@ -151,7 +152,7 @@ class ProjectsDashboard extends Page
 
 ## Placing stats in a grid
 
-There is no stats container. Put the tiles in a [grid](/schemas/grid), which decides the columns. Each tile draws its own card. `Grid::make(3)` gives three columns from the `lg` breakpoint up and one below it, so a row of stats stacks on a phone without further work. `columnSpan()` makes a tile wider than its neighbours.
+There is no stats container. Put the tiles in a [grid](/schemas/grid), which decides the columns. Each tile draws its own card. `Grid::make(3)` gives three columns from the `lg` breakpoint up and one below it, so a row of stats stacks on a phone. Use `columnSpan()` to make a tile wider than its neighbours:
 
 ```php
 use Oriel\Oriel\Schema\Components\Grid;
@@ -166,7 +167,7 @@ Grid::make(3)->schema([
 
 ## Computing values when the stat is drawn
 
-The value, `description()` and `chart()` also take a closure, which runs only when the stat is drawn, as Filament's `getStats()` runs when its widget renders. A page's header and footer widgets are lazy, so a stat given closures runs no query for its placeholder on the first paint.
+The value, `description()` and `chart()` also take a closure, which runs only when the stat is drawn. A page's header and footer widgets are lazy, so a stat given closures runs no query for its placeholder on the first paint:
 
 ```php
 use App\Models\Employee;
@@ -178,7 +179,7 @@ Stat::make('Active employees', fn (): int => Employee::query()->where('is_active
 
 ## Refreshing on a timer
 
-You may re-read a stat's value on a timer using `pollingInterval()`. It takes a duration such as `'10s'` or `'750ms'`. Polling is off by default, and an interval under one second throws. A polling stat must sit inside a region, which the page reloads on each tick. [Dashboards](/widgets/dashboards#refreshing-on-a-timer) shows how to set that up and what stops a poll.
+You may re-read a stat's value on a timer using the `pollingInterval()` method. It takes a duration such as `'10s'` or `'750ms'`. By default, polling is off, and an interval under one second throws. A polling stat must sit inside a region, which the page reloads on each tick. [Dashboards](/widgets/dashboards#refreshing-on-a-timer) shows the setup and what stops a poll.
 
 ## Method reference
 
@@ -190,7 +191,7 @@ You may re-read a stat's value on a timer using `pollingInterval()`. It takes a 
 - `descriptionColor(string|Closure|null $color)` Color of the supporting line. Defaults to the tile's color.
 - `icon(string|Closure|null $icon)` An icon in the tile's top corner.
 - `iconColor(string|Closure|null $color)` Color of that icon.
-- `iconPosition()` Refused: the tile's icon always sits in the top corner, and only `descriptionIcon()` takes a position. Filament's `Stat` has no `iconPosition()` either, so calling it throws.
+- `iconPosition()` Always throws. The tile's icon always sits in the top corner, and only `descriptionIcon()` takes a position.
 - `color(string|Closure|null $color)` Color of the supporting line and the sparkline, as in Filament. The value is not tinted.
 - `badge(bool|Closure $condition = true)` Wraps the value in a bordered chip.
 - `weight(FontWeight|string|null $weight)` Font weight of the value.
