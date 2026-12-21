@@ -89,7 +89,7 @@ Two of these collisions throw when you build. A field name that starts with `_or
 | `_label` | table row | The record's title, which names a row link drawn over a blank cell: on a row with a record url, or on every row when the table names a title (`recordTitle()`, `recordTitleAttribute()`), and in a ModalTableSelect the option label its pick writes. |
 | `envelope` | page prop | The built envelope. |
 | `title` | page prop | The page title. |
-| `regions` | page prop | Declared regions, addressed as `regions.<name>`. |
+| `regions` | page prop | Declared regions, addressed as `regions.<name>`. A name that starts with `hook-` is reserved for the shell's render hook regions. |
 | `_oriel` | `regions` page prop | Always `true`, so the map stays an object when a reload's only region failed. |
 | `actionScope` | page prop | A modal's re-evaluation answer. |
 | `formScope` | page prop | A page form's re-evaluation answer. |

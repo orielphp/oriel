@@ -175,6 +175,67 @@ A table that has [list tabs](/resources/listing) draws two hook points inside th
 
 ![A tab strip with a hook at each end](/images/advanced/render-hooks/tabs.png)
 
+## Layout and shell hooks
+
+Eleven hooks draw in the shell around your page and not in the page: the body, the layout, the content area, the footer and the simple layout. The shell and the simple page draw them, so a hook here reaches every page it is scoped to, and a [persistent layout](/pages/regions) drops them when the reader visits a page they are not scoped to.
+
+| Hook | Draws |
+| --- | --- |
+| `PanelsRenderHook::BodyStart` | First in the application, before the sidebar and the content |
+| `PanelsRenderHook::BodyEnd` | Last in the application, after the content |
+| `PanelsRenderHook::LayoutStart` | First in the layout, before the skip link and the sidebar |
+| `PanelsRenderHook::LayoutEnd` | Last in the layout, after the content area |
+| `PanelsRenderHook::ContentBefore` | Above the page, outside its width limit |
+| `PanelsRenderHook::ContentStart` | First inside the page's width limit, above the header |
+| `PanelsRenderHook::ContentEnd` | Last inside the page's width limit, below the footer widgets |
+| `PanelsRenderHook::ContentAfter` | Below the page, outside its width limit |
+| `PanelsRenderHook::Footer` | Last in the content area, below `ContentAfter` |
+| `PanelsRenderHook::SimpleLayoutStart` | First in a simple page's layout, above the card |
+| `PanelsRenderHook::SimpleLayoutEnd` | Last in a simple page's layout, below the card |
+
+![The shell's hook points in the sidebar layout](/images/advanced/render-hooks/chrome-sidebar.png)
+
+![The same points in the top navigation layout](/images/advanced/render-hooks/chrome-top-navigation.png)
+
+A simple page draws `BodyStart`, `BodyEnd` and `Footer` too, in Filament's order: the body start, the simple layout start, the card, the footer, the simple layout end and the body end. The shell's content area points do not draw on a simple page.
+
+These hooks are not part of the page's own tree, so they follow three rules a page hook does not.
+
+- A hook's closure runs on a visit and on the request that answers one of its actions, never on a table's sort, search or page change, a poll or a reload of a region. A hook that reads the page's query string draws on the visit and finds nothing on an action's request, so read the page, the record or the route instead.
+- A table, a [region](/pages/regions) or a form returned from one of these hooks throws, because the shell draws them outside the page and a table or form there has no state to answer to. Link to a page that draws one instead.
+- A hook registered for a page adds an empty entry to that page's response when its closure returns nothing, because Oriel decides by the scope alone and does not run the closure to find out. Register a hook only for the pages that need it, or return nothing conditionally on the page.
+
+An action in a hook is routed and called like one you wrote, through the page's call route, with the same authorization, the same `404` when it is hidden and the same modal. The modal opens in the shell's modal host. A test calls it with `TestAction::make('sync')->region('hook-footer')`, where the region is `hook-` and the hook's point, such as `content-start`.
+
+```text tests/Feature/FooterHookTest.php
+$this->callAction('/billing', TestAction::make('sync')->region('hook-footer'))->assertRedirect();
+```
+
+### A host with its own chrome
+
+A host that draws its own layout instead of `OrielShell` mounts the points it keeps with `OrielHookSlot`, from the renderer package. The slot draws the nodes the server sent for its point, and nothing, not even a box, when there are none. `useOrielHooks()` gives the nodes of a point for a host that draws them itself:
+
+```vue resources/js/layouts/AppLayout.vue
+<script setup lang="ts">
+import { OrielHookSlot, useOrielHooks } from "@orielphp/vue3";
+
+const hooks = useOrielHooks();
+</script>
+
+<template>
+    <OrielHookSlot name="body-start" />
+    <header v-if="hooks.has('content-before')">
+        <OrielHookSlot name="content-before" />
+    </header>
+    <main>
+        <slot />
+    </main>
+    <OrielHookSlot name="footer" />
+</template>
+```
+
+The point names are the hook's value with a dash in place of the dot: `content-start`, `simple-layout-end`, `footer`. A host that replaces a shell slot, such as `header` or `brand`, loses the hooks drawn inside that slot's default content, and mounts the slots itself.
+
 ## Relation manager hooks
 
 `PanelsRenderHook::ResourceRelationManagerBefore` and `ResourceRelationManagerAfter` draw around the table of a relation manager, on any page that draws the table you get from the manager's `getTable()`. Scope the hook to the manager class with `scopes`, to a page or to a resource, or test `$relationManager` in the closure. The closure receives `$relationManager`, the manager's class name, and `$table`:
@@ -200,7 +261,7 @@ Call `OrielView::flushRenderHooks()` after a test that registers a hook, so the 
 
 ## What a hook cannot do
 
-Oriel draws the shell, the sidebar, the top bar, the user menu and the global search in the renderer, and a hook has no place in them yet. Nothing adds a script, a style or a tag to the document head, because that is markup. Nor can a hook replace a table's header cells or its filter indicators. A hook only adds nodes.
+The sidebar, the top bar, the user menu and the global search have no hook yet. Nothing adds a script, a style or a tag to the document head, because that is markup. Nor can a hook replace a table's header cells or its filter indicators. A hook only adds nodes.
 
 ## Method reference
 

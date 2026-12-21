@@ -1957,6 +1957,16 @@ const shots = [
         target: (page) => page.locator('[data-slot="table-tabs"]'),
     },
     {
+        file: 'advanced/render-hooks/chrome-sidebar',
+        path: '/oriel-render-hooks' + query({ hooks: '', as: 'owner@example.com' }),
+        viewport: { width: 1280, height: 1100 },
+    },
+    {
+        file: 'advanced/render-hooks/chrome-top-navigation',
+        path: '/oriel-render-hooks' + query({ hooks: '', shell: 'top', as: 'owner@example.com' }),
+        viewport: { width: 1280, height: 1100 },
+    },
+    {
         file: 'advanced/saved-views/picker',
         path: '/oriel-users?sort=name&as=owner@example.com',
         anchor: firstTable,
