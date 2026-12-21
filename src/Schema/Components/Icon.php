@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Enums\IconSize;
 
 /**
@@ -15,6 +16,8 @@ use Oriel\Oriel\Schema\Enums\IconSize;
  */
 final class Icon extends Component
 {
+    use CanReceiveExtraAttributes;
+
     #[\Override]
     public static function make(?string $icon = null): static
     {

@@ -9,18 +9,23 @@ use Oriel\Oriel\Schema\Components\Callout;
 use Oriel\Oriel\Schema\Components\EmptyState;
 use Oriel\Oriel\Schema\Components\Fieldset;
 use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\FusedGroup;
 use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Icon;
+use Oriel\Oriel\Schema\Components\Image;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Stat;
 use Oriel\Oriel\Schema\Components\Tabs;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\UnorderedList;
 use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 
-// v5's base extraAttributes() on the non-form layout containers. One shape for the family: the bag
+// v5's base extraAttributes() on the layout containers, the form root and the display primes. One shape for the family: the bag
 // rides the node as `extraAttributes`, only when set, behind the shared belt.
 
 function containerMakers(): array
@@ -39,6 +44,13 @@ function containerMakers(): array
         'empty state' => fn () => EmptyState::make('E'),
         'fused group' => fn () => FusedGroup::make(),
         'infolist' => fn () => Infolist::make(),
+        'form' => fn () => Form::make(),
+        'text' => fn () => Text::make('t'),
+        'badge' => fn () => Text::make('t')->badge(),
+        'icon' => fn () => Icon::make('check'),
+        'image' => fn () => Image::make('/a.png', 'A'),
+        'unordered list' => fn () => UnorderedList::make([Text::make('a')]),
+        'stat' => fn () => Stat::make('Label', 'Value'),
     ];
 }
 
@@ -62,9 +74,8 @@ it('covers every container that uses the concern, so a new one without a test fa
 
     $covered = array_map(static fn (Closure $make): string => $make()::class, array_values(containerMakers()));
 
-    // The prime and form members join in later slices; this family is every user so far.
     expect(array_values(array_diff($users, $covered)))->toBe([])
-        ->and($covered)->toHaveCount(13);
+        ->and(array_unique($covered))->toHaveCount(19);
 });
 
 it('sends a bag only when the author set one', function (Closure $make): void {

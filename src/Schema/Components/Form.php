@@ -24,6 +24,7 @@ use Oriel\Oriel\Schema\Components\Form\Concerns\CanBeValidated;
 use Oriel\Oriel\Schema\Components\Form\Concerns\CanSaveWithoutNavigating;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
@@ -40,6 +41,7 @@ final class Form extends Component
 {
     use CanBeDisabled;
     use CanBeValidated;
+    use CanReceiveExtraAttributes;
     use CanSaveWithoutNavigating;
     use FindsSelectFields;
     use HasInlineLabel;

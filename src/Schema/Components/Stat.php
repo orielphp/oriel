@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanPoll;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayInteraction;
 use Oriel\Oriel\Schema\Concerns\Display\HasTextIcon;
 use Oriel\Oriel\Schema\Concerns\Display\StylesDisplayText;
@@ -22,6 +23,7 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 final class Stat extends Component
 {
     use CanPoll;
+    use CanReceiveExtraAttributes;
     use HasDisplayInteraction;
     use HasTextIcon;
     use StylesDisplayText;

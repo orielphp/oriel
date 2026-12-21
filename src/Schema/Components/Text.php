@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components;
 use Closure;
 use Illuminate\Support\Arr;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\StylesStatelessText;
 
 /**
@@ -15,6 +16,7 @@ use Oriel\Oriel\Schema\Concerns\StylesStatelessText;
  */
 final class Text extends Component
 {
+    use CanReceiveExtraAttributes;
     use StylesStatelessText;
 
     /**

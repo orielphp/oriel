@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components;
 
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Enums\TextSize;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
@@ -16,6 +17,7 @@ use Oriel\Oriel\Schema\Support\GridVocabulary;
  */
 final class UnorderedList extends Component
 {
+    use CanReceiveExtraAttributes;
     use HasColumns;
 
     private const array DEFAULT_COLUMNS = ['sm' => 2];
