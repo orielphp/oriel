@@ -10,6 +10,7 @@ use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\Concerns\CanBeHiddenResponsively;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
+use Oriel\Oriel\Schema\Concerns\HasExtraAttributes;
 
 /**
  * The shared base for a table layout container.
@@ -31,6 +32,7 @@ abstract class Component
     use CanBeHiddenResponsively;
     use Configurable;
     use EvaluatesClosures;
+    use HasExtraAttributes;
 
     /** @var list<Column|Component> */
     protected array $children = [];
@@ -81,6 +83,16 @@ abstract class Component
     }
 
     /**
+     * On this container's own element, where v5 binds its base bag. Raw like the others.
+     *
+     * @param  array<string, mixed>|Closure  $attributes
+     */
+    public function extraAttributes(array|Closure $attributes, bool $merge = false): static
+    {
+        return $this->pushExtraAttributes('root', $attributes, $merge);
+    }
+
+    /**
      * Lets the reader collapse this container's content. A table supports one collapsible
      * container, matching v5's single `$collapsibleColumnsLayout` slot; a second is refused where
      * v5 silently overwrites the first.
@@ -113,6 +125,12 @@ abstract class Component
         $this->grow = $condition;
 
         return $this;
+    }
+
+    /** @return array<string, mixed> */
+    protected function evaluationBag(): array
+    {
+        return ['layout' => $this];
     }
 
     public function isCollapsible(): bool
@@ -191,6 +209,14 @@ abstract class Component
         }
 
         $container += $this->responsiveProps();
+
+        $this->refuseRecordReadingBag('root', 'layout column');
+
+        $attributes = $this->resolvedExtraAttributes('root');
+
+        if ($attributes !== []) {
+            $container['extraAttributes'] = (object) $attributes;
+        }
 
         // A child the author's condition hid is not in this request's tree. Filtered here as well
         // as at the table's top level, because a container is where a hidden column would

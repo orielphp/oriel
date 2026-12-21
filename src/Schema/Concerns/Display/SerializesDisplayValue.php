@@ -64,7 +64,7 @@ trait SerializesDisplayValue
     }
 
     /**
-     * The cell, input and image bags whose closures ask for the record or the state. Each
+     * The cell, input, image and content bags whose closures ask for the record or the state. Each
      * resolves here, per row, and rides that row's cell value; a bag no closure reads stays on the
      * column definition and costs this row nothing.
      *
@@ -74,7 +74,7 @@ trait SerializesDisplayValue
     {
         $decoration = [];
 
-        foreach (['cell' => 'extraCellAttributes', 'input' => 'extraInputAttributes', 'img' => 'extraImgAttributes'] as $slot => $prop) {
+        foreach (['cell' => 'extraCellAttributes', 'input' => 'extraInputAttributes', 'img' => 'extraImgAttributes', 'content' => 'extraAttributes'] as $slot => $prop) {
             if (! $this->extraAttributesReadRecord($slot)) {
                 continue;
             }

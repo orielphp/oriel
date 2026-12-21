@@ -31,6 +31,8 @@ Each setter names a different element, so one component can carry several bags. 
 | `extraAttributes()` | the element that holds an entry's content | every entry type |
 | `extraAttributes()` | the container's own element: the card of a section and an empty state, the row of a flex and an actions row, the grid, the fieldset, the tabs and wizard roots, the alert of a callout, the group element of a fused group, the root of an infolist | `Section`, `Grid`, `Flex`, `Actions`, `Fieldset`, `Tabs`, `Wizard`, `Callout`, `EmptyState`, `FusedGroup`, `Infolist` |
 | `extraAttributes()` | a tab's trigger and its panel, or a wizard step's panel | `Tab`, `Step` |
+| `extraAttributes()` | the element that holds a column's content, inside the cell, drawn only when you set it | every column type |
+| `extraAttributes()` | a table layout container's own element | `Stack`, `Split`, `Grid`, `Panel` |
 | `extraAttributes()` | the form element | `Form` |
 | `extraAttributes()` | the element a primitive draws: the text or badge, the svg of an icon, the img of an image, the list, the stat's card | `Text`, `Icon`, `Image`, `UnorderedList`, `Stat` |
 | `extraImgAttributes()` | each image | `ImageColumn` and `ImageEntry` |
@@ -265,7 +267,7 @@ Every setter takes `array|Closure $attributes` and `bool $merge = false`, and re
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the control inside a field or an editable column.
 - `extraTriggerAttributes(array|Closure $attributes, bool $merge = false)` Attributes on a calendar picker's trigger button.
 - `extraEntryWrapperAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the frame around an entry.
-- `extraAttributes(array|Closure $attributes, bool $merge = false)` on an entry or a layout container: attributes on the element that holds its content or the container itself. A tab's also land on its trigger. A form keeps its own `id`, which its submit buttons name. An `aria-label` on an icon names it.
+- `extraAttributes(array|Closure $attributes, bool $merge = false)` on an entry or a layout container: attributes on the element that holds its content or the container itself. On a column that element is a div inside the cell, and Oriel draws it only while you have set a bag. A tab's also land on its trigger. A form keeps its own `id`, which its submit buttons name. An `aria-label` on an icon names it.
 - `extraImgAttributes(array|Closure $attributes, bool $merge = false)` Attributes on each image of an image column or entry.
 - `extraHeaderAttributes(array|Closure $attributes, bool $merge = false)` Attributes on a column's or column group's heading cell.
 - `extraCellAttributes(array|Closure $attributes, bool $merge = false)` Attributes on every body cell of a column.

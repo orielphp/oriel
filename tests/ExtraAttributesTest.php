@@ -23,6 +23,8 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 const ORIEL_EXTRA_ATTRIBUTE_SURFACES = [
     'Oriel\Oriel\Schema\Components\Action::extraAttributes',
     'Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes::extraAttributes',
+    'Oriel\Oriel\Schema\Columns\Column::extraAttributes',
+    'Oriel\Oriel\Schema\Columns\Layout\Component::extraAttributes',
     'Oriel\Oriel\Schema\Components\ActionGroup::extraAttributes',
     'Oriel\Oriel\Schema\Concerns\CanOpenModal::extraModalOverlayAttributes',
     'Oriel\Oriel\Schema\Concerns\CanOpenModal::extraModalWindowAttributes',
