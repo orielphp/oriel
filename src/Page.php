@@ -2876,6 +2876,10 @@ abstract class Page implements HasMiddleware
         $nodes = OrielView::nodes($hook, $this, method_exists($this, 'getRecord') ? ['record' => $this->getRecord()] : []);
 
         foreach ($nodes as $node) {
+            if ($hook->isMenuItems() && ! $node instanceof Action) {
+                throw new RuntimeException(sprintf('The "%s" hook draws in the user menu and takes actions only, and got %s. A menu item is an action: use Action::make().', $hook->value, class_basename($node)));
+            }
+
             if ($node instanceof Table || $node instanceof Region || $node instanceof Form) {
                 throw new RuntimeException(sprintf(
                     'A %s cannot go in a chrome hook ("%s"): the shell draws it outside the page, so it has no table state, region or form to answer to. Put it in a page hook, or link to a page that draws it.',

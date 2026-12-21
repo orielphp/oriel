@@ -58,12 +58,42 @@ enum PanelsRenderHook: string
     case ContentStart = 'content.start';
     case ContentEnd = 'content.end';
     case Footer = 'footer';
+    case SidebarStart = 'sidebar.start';
+    case SidebarLogoBefore = 'sidebar.logo.before';
+    case SidebarLogoAfter = 'sidebar.logo.after';
+    case SidebarNavStart = 'sidebar.nav.start';
+    case SidebarNavEnd = 'sidebar.nav.end';
+    case SidebarFooter = 'sidebar.footer';
+    case TopbarBefore = 'topbar.before';
+    case TopbarAfter = 'topbar.after';
+    case TopbarStart = 'topbar.start';
+    case TopbarEnd = 'topbar.end';
+    case TopbarLogoBefore = 'topbar.logo.before';
+    case TopbarLogoAfter = 'topbar.logo.after';
+    case UserMenuBefore = 'user-menu.before';
+    case UserMenuAfter = 'user-menu.after';
+    case UserMenuProfileBefore = 'user-menu.profile.before';
+    case UserMenuProfileAfter = 'user-menu.profile.after';
+    case GlobalSearchBefore = 'global-search.before';
+    case GlobalSearchAfter = 'global-search.after';
+    case GlobalSearchStart = 'global-search.start';
+    case GlobalSearchEnd = 'global-search.end';
 
     /** The hooks the shell draws, not the page: they travel as reserved regions named `hook-<point>`. */
     public const array CHROME = [
         self::BodyStart, self::BodyEnd, self::LayoutStart, self::LayoutEnd, self::SimpleLayoutStart, self::SimpleLayoutEnd,
         self::ContentBefore, self::ContentAfter, self::ContentStart, self::ContentEnd, self::Footer,
+        self::SidebarStart, self::SidebarLogoBefore, self::SidebarLogoAfter, self::SidebarNavStart, self::SidebarNavEnd, self::SidebarFooter,
+        self::TopbarBefore, self::TopbarAfter, self::TopbarStart, self::TopbarEnd, self::TopbarLogoBefore, self::TopbarLogoAfter,
+        self::UserMenuBefore, self::UserMenuAfter, self::UserMenuProfileBefore, self::UserMenuProfileAfter,
+        self::GlobalSearchBefore, self::GlobalSearchAfter, self::GlobalSearchStart, self::GlobalSearchEnd,
     ];
+
+    /** The two points inside the user menu, which draw as menu items and so take actions only. */
+    public function isMenuItems(): bool
+    {
+        return $this === self::UserMenuProfileBefore || $this === self::UserMenuProfileAfter;
+    }
 
     public function isChrome(): bool
     {

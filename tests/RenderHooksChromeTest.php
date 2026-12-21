@@ -107,6 +107,26 @@ function rchPoints(): array
         'content start' => ['content.start', 'content-start'],
         'content end' => ['content.end', 'content-end'],
         'footer' => ['footer', 'footer'],
+        'sidebar start' => ['sidebar.start', 'sidebar-start'],
+        'sidebar logo before' => ['sidebar.logo.before', 'sidebar-logo-before'],
+        'sidebar logo after' => ['sidebar.logo.after', 'sidebar-logo-after'],
+        'sidebar nav start' => ['sidebar.nav.start', 'sidebar-nav-start'],
+        'sidebar nav end' => ['sidebar.nav.end', 'sidebar-nav-end'],
+        'sidebar footer' => ['sidebar.footer', 'sidebar-footer'],
+        'topbar before' => ['topbar.before', 'topbar-before'],
+        'topbar after' => ['topbar.after', 'topbar-after'],
+        'topbar start' => ['topbar.start', 'topbar-start'],
+        'topbar end' => ['topbar.end', 'topbar-end'],
+        'topbar logo before' => ['topbar.logo.before', 'topbar-logo-before'],
+        'topbar logo after' => ['topbar.logo.after', 'topbar-logo-after'],
+        'user menu before' => ['user-menu.before', 'user-menu-before'],
+        'user menu after' => ['user-menu.after', 'user-menu-after'],
+        'user menu profile before' => ['user-menu.profile.before', 'user-menu-profile-before'],
+        'user menu profile after' => ['user-menu.profile.after', 'user-menu-profile-after'],
+        'global search before' => ['global-search.before', 'global-search-before'],
+        'global search after' => ['global-search.after', 'global-search-after'],
+        'global search start' => ['global-search.start', 'global-search-start'],
+        'global search end' => ['global-search.end', 'global-search-end'],
     ];
 }
 
@@ -139,12 +159,33 @@ beforeEach(function (): void {
 afterEach(fn () => OrielView::flushRenderHooks());
 
 it('carries each chrome point as a reserved region leaf named after it', function (string $hook, string $point): void {
-    OrielView::registerRenderHook(PanelsRenderHook::from($hook), fn (): Text => Text::make('hooked'));
+    $profile = str_contains($hook, 'profile');
+    OrielView::registerRenderHook(PanelsRenderHook::from($hook), fn (): Text|Action => $profile ? Action::make('Hooked')->key('hooked')->action(fn () => null) : Text::make('hooked'));
 
-    $regions = rchProps()['regions'];
+    $nodes = rchProps()['regions']["hook-{$point}"];
 
-    expect(rchTexts($regions["hook-{$point}"]))->toBe(['hooked']);
+    expect($profile ? $nodes[0]['props']['label'] : rchTexts($nodes)[0])->toBe($profile ? 'Hooked' : 'hooked')
+        ->and(PanelsRenderHook::from($hook)->isChrome())->toBeTrue();
 })->with(rchPoints());
+
+it('keeps the 31 shell points chrome and the page points not', function (): void {
+    $chrome = array_filter(PanelsRenderHook::cases(), fn (PanelsRenderHook $hook): bool => $hook->isChrome());
+
+    expect($chrome)->toHaveCount(31)
+        ->and(PanelsRenderHook::PageStart->isChrome())->toBeFalse();
+});
+
+it('takes actions only in the user menu profile points, and says so', function (string $hook): void {
+    OrielView::registerRenderHook(PanelsRenderHook::from($hook), fn (): Text => Text::make('not an action'));
+
+    expect(fn () => rchProps())->toThrow(Throwable::class, 'takes actions only');
+})->with(['before' => 'user-menu.profile.before', 'after' => 'user-menu.profile.after']);
+
+it('refuses a table in a new shell point too, and a form', function (string $hook): void {
+    OrielView::registerRenderHook(PanelsRenderHook::from($hook), fn (): Table => Table::make('t')->records(fn (): array => []));
+
+    expect(fn () => rchProps())->toThrow(Throwable::class, 'cannot go in a chrome hook');
+})->with(['sidebar' => 'sidebar.nav.start', 'topbar' => 'topbar.end', 'search' => 'global-search.start', 'user menu' => 'user-menu.before']);
 
 it('adds no key and no byte when no chrome hook matches the page', function (): void {
     $without = json_encode(rchProps(), JSON_THROW_ON_ERROR);
@@ -288,4 +329,25 @@ it('neither writes nor restores session table state for a chrome region fetch, m
     }
 
     expect(session()->has($key))->toBeFalse();
+});
+
+it('runs none of the 31 chrome hooks for a table\'s own reload, and all of them for a full visit', function (): void {
+    $calls = 0;
+
+    foreach (PanelsRenderHook::CHROME as $hook) {
+        OrielView::registerRenderHook($hook, function () use (&$calls, $hook): Text|Action {
+            $calls++;
+
+            return $hook->isMenuItems() ? Action::make('Hooked')->key('hooked')->action(fn () => null) : Text::make('hooked');
+        });
+    }
+
+    rchProps();
+    expect($calls)->toBe(31);
+
+    $calls = 0;
+    invokePage(new RchPage, regionPartialRequest(['envelope'], ['posts' => ['sort' => 'title']], 'OrielPage', '/rch'));
+    invokePage(new RchRegionPage, regionPartialRequest(['regions.posts'], ['posts' => ['sort' => 'title']], 'OrielPage', '/rch-region'));
+
+    expect($calls)->toBe(0);
 });
