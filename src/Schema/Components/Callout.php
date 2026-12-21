@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\HasContainerIcon;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 
@@ -17,6 +18,7 @@ use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
  */
 final class Callout extends Component
 {
+    use CanReceiveExtraAttributes;
     use HasContainerIcon;
     use ResolvesChrome;
 

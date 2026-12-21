@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Concerns\CanBeCompact;
 use Oriel\Oriel\Schema\Concerns\CanBeContained;
 use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\EntanglesStateWithSingularRelationship;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasContainerIcon;
@@ -35,6 +36,7 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     use CanDeferLoading {
         deferLoading as private declareLoadingDeferral;
     }
+    use CanReceiveExtraAttributes;
     use EntanglesStateWithSingularRelationship;
     use HasColumns;
     use HasContainerIcon;

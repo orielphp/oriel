@@ -17,6 +17,7 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\TimePicker;
 use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\EntanglesStateWithSingularRelationship;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasExtraContent;
@@ -36,6 +37,7 @@ use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 final class FusedGroup extends Component implements CanEntangleWithSingularRelationships
 {
     use CanBeDisabled;
+    use CanReceiveExtraAttributes;
     use EntanglesStateWithSingularRelationship {
         schema as private entangledSchema;
     }

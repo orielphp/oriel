@@ -29,6 +29,8 @@ Each setter names a different element, so one component can carry several bags. 
 | `extraTriggerAttributes()` | the button that opens a calendar | the date and the date and time pickers, when not native |
 | `extraEntryWrapperAttributes()` | the frame around an entry | every entry type |
 | `extraAttributes()` | the element that holds an entry's content | every entry type |
+| `extraAttributes()` | the container's own element: the card of a section and an empty state, the row of a flex and an actions row, the grid, the fieldset, the tabs and wizard roots, the alert of a callout, the group element of a fused group, the root of an infolist | `Section`, `Grid`, `Flex`, `Actions`, `Fieldset`, `Tabs`, `Wizard`, `Callout`, `EmptyState`, `FusedGroup`, `Infolist` |
+| `extraAttributes()` | a tab's trigger and its panel, or a wizard step's panel | `Tab`, `Step` |
 | `extraImgAttributes()` | each image | `ImageColumn` and `ImageEntry` |
 | `extraHeaderAttributes()` | a heading cell | `ColumnGroup` for its group heading, and every column for its own heading |
 | `extraCellAttributes()` | a body cell | every column |
@@ -37,7 +39,7 @@ Each setter names a different element, so one component can carry several bags. 
 | `extraToolbarAttributes()` | the toolbar row | `Table` |
 | `extraPaginationAttributes()` | the pagination bar | `Table` |
 
-Components other than actions and tables have no bag on the element itself. Use the wrapper setter of the surface you are on.
+A text, an icon, an image, an unordered list, a stat and a form have no bag on the element itself yet. Use the wrapper setter of the surface you are on.
 
 ## Adding attributes to an action
 
@@ -261,7 +263,7 @@ Every setter takes `array|Closure $attributes` and `bool $merge = false`, and re
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the control inside a field or an editable column.
 - `extraTriggerAttributes(array|Closure $attributes, bool $merge = false)` Attributes on a calendar picker's trigger button.
 - `extraEntryWrapperAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the frame around an entry.
-- `extraAttributes(array|Closure $attributes, bool $merge = false)` on an entry: attributes on the element that holds its content.
+- `extraAttributes(array|Closure $attributes, bool $merge = false)` on an entry or a layout container: attributes on the element that holds its content or the container itself. A tab's also land on its trigger.
 - `extraImgAttributes(array|Closure $attributes, bool $merge = false)` Attributes on each image of an image column or entry.
 - `extraHeaderAttributes(array|Closure $attributes, bool $merge = false)` Attributes on a column's or column group's heading cell.
 - `extraCellAttributes(array|Closure $attributes, bool $merge = false)` Attributes on every body cell of a column.

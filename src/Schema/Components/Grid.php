@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\EntanglesStateWithSingularRelationship;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
@@ -17,6 +18,7 @@ final class Grid extends Component implements CanEntangleWithSingularRelationshi
 {
     use CanBeDisabled;
     use CanDeferLoading;
+    use CanReceiveExtraAttributes;
     use EntanglesStateWithSingularRelationship;
     use HasColumns;
     use HasInlineLabel;

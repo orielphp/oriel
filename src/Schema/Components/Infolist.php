@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Entries\Entry;
 
@@ -19,6 +20,7 @@ use Oriel\Oriel\Schema\Entries\Entry;
  */
 final class Infolist extends Component
 {
+    use CanReceiveExtraAttributes;
     use HasInlineLabel;
 
     protected mixed $record = null;

@@ -12,6 +12,7 @@ use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\DerivesKeyFromLabel;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
@@ -28,6 +29,7 @@ final class Tab extends Component implements DefersLoading
 {
     use CanBeDisabled;
     use CanDeferLoading;
+    use CanReceiveExtraAttributes;
     use DerivesKeyFromLabel;
     use HasInlineLabel;
     use HasLabel;

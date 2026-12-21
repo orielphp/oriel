@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanBeCompact;
 use Oriel\Oriel\Schema\Concerns\CanBeContained;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\HasContainerIcon;
 
 /**
@@ -20,6 +21,7 @@ final class EmptyState extends Component
 {
     use CanBeCompact;
     use CanBeContained;
+    use CanReceiveExtraAttributes;
     use HasContainerIcon;
 
     #[\Override]
