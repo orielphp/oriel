@@ -25,8 +25,8 @@ final class DatabaseNotification extends LaravelNotification
     public function __construct(public readonly array $payload) {}
 
     /**
-     * Database only. Mail and broadcast are not Oriel's to speak for: an
-     * application that wants either sends its own Laravel notification.
+     * Database only. A live copy is `Notification::broadcast()`'s and the
+     * `DatabaseNotificationsSent` signal's business, and mail is the application's own Laravel notification.
      *
      * @return list<string>
      */

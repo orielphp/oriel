@@ -33,7 +33,9 @@ final class DatabaseNotifications
      * Merged into the host's shared props: absent with no signed in reader, so a guest draws no
      * bell. `$polling` is v5's interval string (`'30s'`), or null to poll never.
      *
-     * @return array{orielDatabaseNotifications: Closure(): ?array<string, mixed>}
+     * With a broadcaster configured it also carries `Broadcasting::PROP`, the channel the shell listens on.
+     *
+     * @return array<string, Closure(): ?array<string, mixed>>
      */
     public static function share(?string $polling = self::DEFAULT_POLLING): array
     {
@@ -41,7 +43,7 @@ final class DatabaseNotifications
             $user = auth()->user();
 
             return $user instanceof Model ? self::payload($user, $polling) : null;
-        }];
+        }, ...Broadcasting::share()];
     }
 
     /**

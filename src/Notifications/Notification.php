@@ -12,6 +12,7 @@ use Illuminate\Notifications\DatabaseNotification as LaravelDatabaseNotification
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification as NotificationSender;
 use InvalidArgumentException;
+use Oriel\Oriel\Notifications\Events\DatabaseNotificationsSent;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Support\FlashChannel;
@@ -258,17 +259,44 @@ final class Notification
      * Stores the notification against one or more notifiables in Laravel's own `notifications`
      * table. Oriel ships no migration for it: `php artisan make:notifications-table` is Laravel's.
      *
-     * There is no `$isEventDispatched` argument: Oriel has no broadcast channel. With no per-user
-     * event to fire, the whole set goes to Laravel's sender, which accepts a model, an array or a
-     * collection and owns the `NotificationSending` and `NotificationSent` events.
+     * With `$isEventDispatched`, v5's argument, each recipient also gets `DatabaseNotificationsSent`
+     * on their private channel, so an open shell reloads its bell at once. The set goes to Laravel's
+     * sender, which accepts a model, an array or a collection and owns the `NotificationSending`
+     * and `NotificationSent` events.
      *
      * @param  Model|Authenticatable|Collection<array-key, mixed>|array<array-key, mixed>  $recipients
      */
-    public function sendToDatabase(Model|Authenticatable|Collection|array $recipients): self
+    public function sendToDatabase(Model|Authenticatable|Collection|array $recipients, bool $isEventDispatched = false): self
     {
         NotificationSender::send($recipients, $this->toDatabase());
 
+        if ($isEventDispatched) {
+            foreach (is_iterable($recipients) ? $recipients : [$recipients] as $recipient) {
+                DatabaseNotificationsSent::dispatch($recipient);
+            }
+        }
+
         return $this;
+    }
+
+    /**
+     * Pushes the toast to each recipient's private channel over Laravel's broadcast channel, v5's
+     * `broadcast()`. Nothing is stored and nothing is flashed: it reaches an open shell whose
+     * application has set up Laravel Echo, and no one else.
+     *
+     * @param  Model|Authenticatable|Collection<array-key, mixed>|array<array-key, mixed>  $recipients
+     */
+    public function broadcast(Model|Authenticatable|Collection|array $recipients): self
+    {
+        NotificationSender::send($recipients, $this->toBroadcast());
+
+        return $this;
+    }
+
+    /** The Laravel notification this becomes on the broadcast channel: the toast array, stamped with the format. */
+    public function toBroadcast(): BroadcastNotification
+    {
+        return new BroadcastNotification([...$this->toArray(), 'format' => self::FORMAT]);
     }
 
     /** The Laravel notification this becomes on the database channel. */
