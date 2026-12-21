@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -38,6 +39,14 @@ const ORIEL_EXTRA_ATTRIBUTE_SURFACES = [
     'Oriel\Oriel\Schema\Columns\Column::extraCellAttributes',
     'Oriel\Oriel\Schema\Concerns\Display\HasImageDisplay::extraImgAttributes',
 ];
+
+it('carries a bulk action trigger bag on the wire and omits it when the author set none', function () {
+    expect(BulkAction::make('Archive')->action('/archive')->toNode()['props'])->not->toHaveKey('extraAttributes');
+
+    $props = BulkAction::make('Archive')->action('/archive')->extraAttributes(['data-testid' => 'archive'])->toNode()['props'];
+
+    expect((array) $props['extraAttributes'])->toBe(['data-testid' => 'archive']);
+});
 
 it('carries a trigger bag and omits it when the author set none', function () {
     expect(Action::make('Save')->action('/save')->toNode()['props'])
