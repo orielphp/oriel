@@ -96,6 +96,36 @@ Only one view may be the default. A second default throws an `InvalidArgumentExc
 
 "Clear view" returns to a URL with no state, so on a table with a default view it applies the default again.
 
+## Remembering table state in the session
+
+A saved view is a state a reader picks. Some tables are better served by remembering the last state the reader left. Call `persistInSession()` and the session keeps the reader's sort, search, column searches, filters, grouping and page size, then brings them back the next time the reader opens the page with no state of their own:
+
+```php
+use App\Models\Post;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('posts')
+    ->query(Post::query())
+    ->columns([
+        TextColumn::make('title')->searchable()->sortable(),
+        TextColumn::make('status')->badge(),
+    ])
+    ->persistInSession();
+```
+
+Each family has a method of its own, `persistSortInSession()`, `persistSearchInSession()`, `persistColumnSearchesInSession()`, `persistFiltersInSession()`, `persistGroupInSession()` and `persistRecordsPerPageInSession()`. All of them are off until you call them. The page number and the active tab are never remembered. The column manager keeps its own state in the reader's browser, so there is no `persistColumnsInSession()`.
+
+The URL stays the only thing the server reads. When a reader arrives on the page with no table state, Oriel redirects once to the same address with the remembered state in it, so the address shows what the table draws and a copied link carries it. A reader who changes the table starts from that address, and a reader who clears the state, with "Clear view" or by removing every filter and search, makes the session forget it. A family the address already carries wins over the remembered one.
+
+Oriel stores only what it would accept from the address. An unknown sort column, an undeclared filter or an unoffered page size is never written, and a remembered value that stops applying is dropped on the next visit instead of being applied.
+
+When several things could set the state on arrival, the order is a view named in the address, then the remembered state, then the default view. The default view still applies to a reader whose session holds nothing.
+
+A table that loads in a second request, such as a [deferred table](/tables/deferred-loading), a table in a [region](/tables/regions) or a relation manager table, cannot redirect, because the page has already loaded. It restores the remembered state inside its own request, bulk actions, select all and export act on the rows it drew, and the renderer then updates the address in place so the next sort or filter starts from what the reader sees. A relation manager remembers its state per owner record, so each record keeps its own.
+
+A table that never reads the address cannot remember anything. A table built with `records()` refuses these methods with an exception. The table of a [modal table select](/forms/modal-table-select) ignores them, so a table class shared with a list page stays valid there.
+
 ## Showing views as shortcuts
 
 You may draw a view as a link in a bar of shortcuts above the table's records using the `shortcut()` method. The view also stays in the picker. The views a reader switches between most are then one click away. The link of the applied view is marked current:
@@ -312,6 +342,8 @@ A filter that loads its options from a URL has no complete list for the server t
 - `authorizeSavedViewsUsing(Closure $callback)` Who may save and delete, receiving `$viewer`, `$configuration` and `$request`.
 - `savedViewsWithoutAuthorization()` Declares that the endpoints need no check.
 - `withoutSavedViews()` Removes the views, the save endpoint and the delete endpoint from the table.
+- `persistInSession(bool|Closure $condition = true)` Remembers sort, search, column searches, filters, grouping and page size in the session.
+- `persistSortInSession(bool|Closure $condition = true)` Remembers the sort. `persistSearchInSession()`, `persistColumnSearchesInSession()`, `persistFiltersInSession()`, `persistGroupInSession()` and `persistRecordsPerPageInSession()` take the same argument.
 - `validateSavedView(Request $request)` Authorizes a save and returns the `parameters` and optional `columns` to store.
 - `validateSavedViewDeletion(Request $request, string $key)` Resolves and authorizes a delete, returning the `SavedView`.
 

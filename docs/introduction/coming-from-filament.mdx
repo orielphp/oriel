@@ -16,11 +16,12 @@ A resource is one class that builds the list, create, edit and view pages, and r
 
 ## What differs by design
 
-Oriel runs on Inertia and Vue, not on Livewire and Blade. That changes four things.
+Oriel runs on Inertia and Vue, not on Livewire and Blade. That changes five things.
 
 - **Where your code runs.** Oriel builds the page on the server and sends it to the renderer as JSON. There is no Livewire component holding state between requests. Each interaction is an ordinary request, and a live field asks the server for the new state through a round trip. See [reactivity](/advanced/reactivity).
 - **Closures that need a component.** There is no `$livewire` injection and no `Livewire::make()`. A closure reads the record, the form state and the arguments it is given.
 - **Custom components.** You write a Vue component and register it with the renderer. You do not write a Blade view, and `View::make()` is not built. See [extending](/advanced/extending).
+- **Table state in the session.** `persistInSession()` and the per family methods exist with v5's names. The session remembers the last explicit state, and the address stays the only thing the server reads, so a visit with no state is redirected once to the address that carries it, where v5 restores it silently. The page number is not remembered. See [saved views](/advanced/saved-views#remembering-table-state-in-the-session).
 - **Testing.** You assert on the serialized schema with `SchemaAssertions` in Pest or PHPUnit, call an action with `callAction()` and assert its notification with `assertNotified()`. You do not drive a Livewire component. See [testing](/advanced/testing).
 
 An action's `action()` closure runs on a route that Oriel registers for the page, so you write no route of your own. Oriel dispatches no Laravel event around an action. Use a [lifecycle hook](/actions/lifecycle-hooks) instead.
@@ -39,7 +40,6 @@ Each group below names what to do instead.
 - **Shell navigation.** Clusters are not built. The shell has a top navigation bar and a right to left layout. See [navigation](/pages/navigation).
 - **Markup you write.** There is no `Layout\View`, `ViewEntry` or JavaScript expression on the wire. Draw your own markup with a [custom column](/tables/columns/custom) or a [custom component](/advanced/extending).
 - **Broadcast notifications.** Oriel stores notifications in Laravel's own table and has no broadcast channel. See [database notifications](/notifications/database).
-- **Table state in the session.** Table state lives in the URL. For a reusable state, use [saved views](/advanced/saved-views).
 - **A code editor field.** There is no `CodeEditor`. Use a textarea to edit code. A code entry shows highlighted code read only.
 - **Free form filter schema.** `filtersFormSchema()` is not built. Filters still choose their [layout](/tables/filters/layout).
 - **Deferral inside a repeater item.** The whole [repeater](/forms/repeater) can defer, and an item that asks to defer is refused.

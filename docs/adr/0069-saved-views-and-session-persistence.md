@@ -134,3 +134,16 @@ A saved view whose authorization closure refuses its delete is marked `undeletab
 ## Amended by ADR-0157 (2026-11-26)
 
 `tab`, a table's list tab, joins `SavedView::CAPTURED_PARAMETERS` and `HasSavedViews::STATE_PARAMETERS`, and the renderer's owned parameters. A capture stores the resolved active tab on a table with tabs, applying a view drops the reader's `tab` and restores the view's, and a stored key no longer declared reports drift under the family `tab`, whose label travels only on a table with tabs.
+
+## Amended 2026-12-21: session persistence reopened and built
+
+The rejection of an automatic session write is withdrawn. Three decisions of the maintainer settle the open questions.
+
+The session remembers only the last explicit state, and the URL stays the only source the server reads. A fresh arrival on a bare URL gets one redirect to the same URL carrying the remembered state, so render and resolution still see one state and bulk actions, select all matching and export re-derive from the address the reader sees. A table's own bare state visit, marked by its renderer with an `X-Oriel-Table` header, means the reader cleared the state and the session forgets it. On a bare arrival the order is a view named in the URL, then the session, then a default saved view. A family the URL carries wins over the remembered one, and the page and the tab are never remembered.
+
+A table built in a second request (a deferred or lazy table, a region, a relation manager) cannot redirect. It persists, restores silently inside its own request, and the restored query rides every call URL the table builds, so bulk actions and export act on the rows drawn. The table tells the renderer what it restored through a `restoredQuery` prop and the renderer replaces the address in place, so the next visit, which is built from the address, keeps the restored state. A relation manager's key includes the owner record because the key is the page path.
+
+The member list of the original row was stale. v5's `persistFiltersInSession()`, `persistSearchInSession()`, `persistColumnSearchesInSession()`, `persistSortInSession()`, `persistGroupInSession()`, `persistRecordsPerPageInSession()`, `persistColumnsInSession()` and `persistInSession()` all exist. Oriel ships all but the column manager's, whose state already lives in the reader's browser. Every flag is off by default. A `records()` table refuses the flag at serialization, and a modal table select strips it from the shared table class instead, because the class is usually the list's own.
+
+The row moves from `rejected` to `settled`. The divergences from v5 are the redirect where v5 restores silently, and that the page is not stored. The key is `oriel.tables.{sha1(page path)}.{table id}`, not v5's class keyed md5.
+
