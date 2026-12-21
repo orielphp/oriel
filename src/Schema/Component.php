@@ -1460,6 +1460,12 @@ abstract class Component
 
         $props = $this->resolveProps();
 
+        $root = $this->resolvedExtraAttributes('root');
+
+        if ($root !== []) {
+            $props['extraAttributes'] = (object) $root;
+        }
+
         if ($inlineLabel === true && $this->drawsInlineLabel()) {
             $props['inlineLabel'] = true;
         }

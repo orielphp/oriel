@@ -28,6 +28,7 @@ Each setter names a different element, so one component can carry several bags. 
 | `extraInputAttributes()` | the control inside the field | text input, textarea, checkbox, color picker, native date, date and time and time pickers, radio, checkbox list, toggle buttons, select, tags input, file upload, rich editor, and the text input, checkbox and select columns |
 | `extraTriggerAttributes()` | the button that opens a calendar | the date and the date and time pickers, when not native |
 | `extraEntryWrapperAttributes()` | the frame around an entry | every entry type |
+| `extraAttributes()` | the element that holds an entry's content | every entry type |
 | `extraImgAttributes()` | each image | `ImageColumn` and `ImageEntry` |
 | `extraHeaderAttributes()` | a heading cell | `ColumnGroup` for its group heading, and every column for its own heading |
 | `extraCellAttributes()` | a body cell | every column |
@@ -105,7 +106,7 @@ A native picker draws no calendar button, so it throws on the trigger bag. A tim
 
 ## Adding attributes to an entry
 
-`extraEntryWrapperAttributes()` is the read only twin of the field wrapper, and every entry type carries it:
+`extraEntryWrapperAttributes()` is the read only twin of the field wrapper, and every entry type carries it. `extraAttributes()` on an entry lands one level in, on the element that holds the content. That is the value element of a text, code, color, icon, image or key value entry, and the table, the list of items or the placeholder of a repeatable entry:
 
 ```php
 use Oriel\Oriel\Schema\Entries\TextEntry;
@@ -260,6 +261,7 @@ Every setter takes `array|Closure $attributes` and `bool $merge = false`, and re
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the control inside a field or an editable column.
 - `extraTriggerAttributes(array|Closure $attributes, bool $merge = false)` Attributes on a calendar picker's trigger button.
 - `extraEntryWrapperAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the frame around an entry.
+- `extraAttributes(array|Closure $attributes, bool $merge = false)` on an entry: attributes on the element that holds its content.
 - `extraImgAttributes(array|Closure $attributes, bool $merge = false)` Attributes on each image of an image column or entry.
 - `extraHeaderAttributes(array|Closure $attributes, bool $merge = false)` Attributes on a column's or column group's heading cell.
 - `extraCellAttributes(array|Closure $attributes, bool $merge = false)` Attributes on every body cell of a column.

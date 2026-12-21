@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\Display\CanFormatState;
 use Oriel\Oriel\Schema\Concerns\Display\HasCellState;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayInteraction;
@@ -39,6 +40,7 @@ use RuntimeException;
 abstract class Entry extends Component
 {
     use CanFormatState;
+    use CanReceiveExtraAttributes;
     use HasCellState;
     use HasDisplayInteraction;
     use HasDisplayLabel;
