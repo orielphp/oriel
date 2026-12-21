@@ -22,6 +22,9 @@ trait HasNavigation
 
     protected static ?string $navigationGroup = null;
 
+    /** The label of another item in the same group to nest under, one level deep, as v5's static. */
+    protected static ?string $navigationParentItem = null;
+
     /** Lower first; an unsorted item counts as -1, as in v5. */
     protected static ?int $navigationSort = null;
 
@@ -46,6 +49,11 @@ trait HasNavigation
     public static function getNavigationGroup(): ?string
     {
         return static::$navigationGroup;
+    }
+
+    public static function getNavigationParentItem(): ?string
+    {
+        return static::$navigationParentItem;
     }
 
     public static function getNavigationSort(): ?int
@@ -74,6 +82,7 @@ trait HasNavigation
                 ->icon(static::getNavigationIcon())
                 ->activeIcon(static::getActiveNavigationIcon())
                 ->group(static::getNavigationGroup())
+                ->parentItem(static::getNavigationParentItem())
                 ->sort(static::getNavigationSort())
                 ->badge(static::getNavigationBadge(...), static::getNavigationBadgeColor(...))
                 ->badgeTooltip(static::getNavigationBadgeTooltip(...)),

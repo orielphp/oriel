@@ -136,6 +136,30 @@ You may keep a group open with `collapsible(false)`, which draws no toggle. `col
 
 A closed group stays closed when it holds the current page, as it does in Filament. The icon rail shows every item whatever was folded, and the top navigation draws each labeled group as a menu, so collapsing does not apply there. The ungrouped list has no heading and never collapses.
 
+## Nesting items
+
+An item may sit one level under another item of the same group. Set `$navigationParentItem` to the label of the parent, or call `parentItem()` on an item you build. The parent needs an icon, and the child follows the parent's group:
+
+```php app/Pages/SecurityPage.php
+use Oriel\Oriel\Page;
+
+final class SecurityPage extends Page
+{
+    protected static ?string $navigationGroup = 'Admin';
+
+    protected static ?string $navigationParentItem = 'Settings';
+
+    protected function content(): array
+    {
+        return [];
+    }
+}
+```
+
+The sidebar draws the children indented under their parent, but only while the parent or one of its children is the current page, as Filament does. A parent holding the current child is not itself marked current. The icon rail shows the parent only. The top navigation lists the parent and its children together in the group's menu, and turns an ungrouped parent into a menu whose first entry is the parent.
+
+A mistake in the declaration throws when the navigation is built, with the label and the group in the message: a parent that no item of the group has, a parent that sits in another group, a parent that is itself a child, or a parent with no icon. Filament drops such a child without a word. A child hidden by `visible()`, `hidden()` or a gate is left out like any item.
+
 ## Adding the active icon
 
 You may draw a different icon while an item is the current one by setting `$activeNavigationIcon`, or overriding `getActiveNavigationIcon()`. It names an icon in the registry like `$navigationIcon`, and the sidebar and the top bar both draw it:
@@ -333,6 +357,7 @@ On `Resource` and `Page`:
 - `protected static ?int $navigationSort` Lower first. `getNavigationSort(): ?int` returns it.
 - `protected static bool $shouldRegisterNavigation` `true` by default. `shouldRegisterNavigation(): bool` returns it.
 - `protected static ?string $activeNavigationIcon` An icon registry name, drawn while the item is current. `getActiveNavigationIcon(): ?string` returns it.
+- `protected static ?string $navigationParentItem` The label of the item to nest under, in the same group. `getNavigationParentItem(): ?string` returns it.
 - `getNavigationItems(): array` The `NavigationItem` objects this class lists. One item from the statics by default.
 - `getNavigationUrl(): ?string` Where the default item opens: a resource's list, a page's route.
 - `getNavigationBadge(): ?string` The badge's text. `null` by default, and `null` or a blank string sends none.
@@ -370,4 +395,4 @@ On `NavigationGroup`:
 
 On `NavigationItem`:
 
-- `make(string|Closure $label)`, `label()`, `url(string|Closure|null $url, bool|Closure $shouldOpenInNewTab = false)`, `openUrlInNewTab()`, `icon()`, `activeIcon()`, `group()`, `sort()`, `badge($value, $color = null)`, `badgeTooltip()`, `visible()`, `hidden()` and `isActiveWhen(?Closure)`.
+- `make(string|Closure $label)`, `label()`, `url(string|Closure|null $url, bool|Closure $shouldOpenInNewTab = false)`, `openUrlInNewTab()`, `icon()`, `activeIcon()`, `group()`, `sort()`, `badge($value, $color = null)`, `badgeTooltip()`, `visible()`, `hidden()`, `isActiveWhen(?Closure)` and `parentItem(string|Closure|null $label)`.

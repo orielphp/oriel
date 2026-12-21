@@ -75,7 +75,7 @@ final class OrielNavigation
 
         foreach ($items as $item) {
             if (($wire = $item->toArray()) !== null) {
-                $entries[] = ['group' => $item->groupName(), 'sort' => $item->sortOrder(), 'item' => $wire];
+                $entries[] = ['group' => $item->groupName(), 'sort' => $item->sortOrder(), 'parent' => $item->parentName(), 'item' => $wire];
             }
         }
 
@@ -87,8 +87,10 @@ final class OrielNavigation
         $groups = [];
 
         foreach ($entries as $entry) {
-            $groups[$entry['group'] ?? ''][] = $entry['item'];
+            $groups[$entry['group'] ?? ''][] = $entry;
         }
+
+        $groups = self::nested($groups);
 
         $ungrouped = $groups[''] ?? null;
         unset($groups['']);
@@ -111,6 +113,80 @@ final class OrielNavigation
                 return ['label' => (string) $label, ...($group instanceof NavigationGroup ? $group->attributes() : self::undeclared()), 'items' => $groups[$label]];
             }, $labels),
         ]];
+    }
+
+    /**
+     * Each child entry moved under the item of its own group its parent names, as `children`. v5
+     * drops a child whose parent it cannot find without a word; here it is a mistake in the
+     * declaration, so it throws and says where the parent is.
+     *
+     * @param  array<string, list<array{group: ?string, sort: int, parent: ?string, item: array{label: string, icon?: string}}>>  $groups
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private static function nested(array $groups): array
+    {
+        $tops = [];
+
+        foreach ($groups as $name => $entries) {
+            foreach ($entries as $entry) {
+                if ($entry['parent'] === null) {
+                    $tops[$name][$entry['item']['label']] ??= $entry['item'];
+                }
+            }
+        }
+
+        $nested = [];
+
+        foreach ($groups as $name => $entries) {
+            $children = [];
+            $where = $name === '' ? 'ungrouped list' : sprintf('"%s" group', $name);
+
+            foreach ($entries as $entry) {
+                $parent = $entry['parent'];
+
+                if ($parent === null) {
+                    continue;
+                }
+
+                $label = $entry['item']['label'];
+
+                if (! isset($tops[$name][$parent])) {
+                    $elsewhere = array_find_key($tops, static fn (array $top): bool => isset($top[$parent]));
+                    $child = array_any($entries, static fn (array $other): bool => $other['parent'] !== null && $other['item']['label'] === $parent);
+
+                    throw new InvalidArgumentException(match (true) {
+                        $child => sprintf('The navigation item "%s" names "%s" as its parent, but "%s" is itself a child: parent items nest one level.', $label, $parent, $parent),
+                        $elsewhere !== null => sprintf('The navigation item "%s" names the parent item "%s", but no item in the %s has that label. The "%s" item is in the "%s" group, and a child stays in its parent\'s group: give both the same group().', $label, $parent, $where, $parent, $elsewhere),
+                        default => sprintf('The navigation item "%s" names the parent item "%s", but no item in the %s has that label.', $label, $parent, $where),
+                    });
+                }
+
+                if (! isset($tops[$name][$parent]['icon'])) {
+                    throw new InvalidArgumentException(sprintf('The navigation item "%s" has child items but no icon. A parent item needs an icon, as in v5, so the collapsed sidebar can still draw it.', $parent));
+                }
+
+                $children[$parent][] = $entry['item'];
+            }
+
+            foreach ($entries as $entry) {
+                if ($entry['parent'] !== null) {
+                    continue;
+                }
+
+                $item = $entry['item'];
+                $label = $item['label'];
+
+                // Children go to the first item of that label, which is the one the parent lookup found.
+                if (isset($children[$label])) {
+                    $item['children'] = $children[$label];
+                    unset($children[$label]);
+                }
+
+                $nested[$name][] = $item;
+            }
+        }
+
+        return $nested;
     }
 
     /**
@@ -257,6 +333,7 @@ final class OrielNavigation
         return new ReflectionProperty($page, 'navigationLabel')->getValue() !== null
             || $page::getNavigationIcon() !== null
             || $page::getNavigationGroup() !== null
+            || $page::getNavigationParentItem() !== null
             || $page::getNavigationSort() !== null;
     }
 }

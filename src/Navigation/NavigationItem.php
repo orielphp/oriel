@@ -45,6 +45,8 @@ final class NavigationItem
 
     private ?Closure $activeWhen = null;
 
+    private string|Closure|null $parentItem = null;
+
     private function __construct(private string|Closure $label) {}
 
     public static function make(string|Closure $label): self
@@ -93,6 +95,17 @@ final class NavigationItem
     public function group(string|Closure|null $group): self
     {
         $this->group = $group;
+
+        return $this;
+    }
+
+    /**
+     * Nests this item one level under the item of the same group with this label, as v5's
+     * `parentItem()` does. The parent needs an icon, and a mistake in the name throws.
+     */
+    public function parentItem(string|Closure|null $label): self
+    {
+        $this->parentItem = $label;
 
         return $this;
     }
@@ -152,6 +165,12 @@ final class NavigationItem
     }
 
     /** @internal */
+    public function parentName(): ?string
+    {
+        return self::text($this->parentItem);
+    }
+
+    /** @internal */
     public function sortOrder(): int
     {
         $sort = self::value($this->sort);
@@ -162,7 +181,7 @@ final class NavigationItem
     /**
      * The wire item, or null when it is hidden or has no url.
      *
-     * @return array{label: string, url: string, icon?: string, activeIcon?: string, badge?: array{value: string, color?: string, tooltip?: string}, active?: bool, external?: true}|null
+     * @return array{label: string, url: string, icon?: string, activeIcon?: string, badge?: array{value: string, color?: string, tooltip?: string}, active?: bool, external?: true, children?: list<array<string, mixed>>}|null
      */
     public function toArray(): ?array
     {
