@@ -16,7 +16,7 @@
 
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -2339,6 +2339,14 @@ async function main() {
     const images = options.out ? resolve(options.out) : join(docs, 'images');
     const selected = list.filter((shot) => shot.file.startsWith(only));
     const database = join(playground, 'database/database.sqlite');
+    // A served bundle older than the renderer's dist draws an older shell, and a shot then times out on a locator instead of saying why.
+    const bundle = statSync(join(playground, 'public/build/manifest.json')).mtimeMs;
+    const renderer = statSync(join(playground, 'node_modules/@orielphp/vue3/dist/index.js')).mtimeMs;
+
+    if (renderer > bundle) {
+        throw new Error('the playground bundle is older than the renderer build: run npm run build in the playground first');
+    }
+
     const before = sha256(database);
     const scratch = mkdtempSync(join(tmpdir(), 'oriel-shots-'));
     const copy = join(scratch, 'database.sqlite');
