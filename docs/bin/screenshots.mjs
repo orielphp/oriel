@@ -1952,6 +1952,26 @@ const shots = [
         target: (page) => page.locator('[data-region="mobile"]'),
     },
     {
+        file: 'pages/clusters/start',
+        path: '/workspace/labels' + query({ as: 'owner@example.com' }),
+        viewport: { width: 1280, height: 560 },
+    },
+    {
+        file: 'pages/clusters/end',
+        path: '/workspace/overview' + query({ position: 'end', as: 'owner@example.com' }),
+        viewport: { width: 1280, height: 560 },
+    },
+    {
+        file: 'pages/clusters/top',
+        path: '/workspace/about' + query({ position: 'top', as: 'owner@example.com' }),
+        viewport: { width: 1280, height: 560 },
+    },
+    {
+        file: 'pages/clusters/phone',
+        path: '/workspace/overview' + query({ as: 'owner@example.com' }),
+        viewport: { width: 412, height: 520 },
+    },
+    {
         file: 'advanced/render-hooks/tabs',
         path: '/hr/expenses' + query({ hooks: '', as: 'owner@example.com' }),
         target: (page) => page.locator('[data-slot="table-tabs"]'),
