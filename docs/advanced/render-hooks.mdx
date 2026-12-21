@@ -240,7 +240,59 @@ const hooks = useOrielHooks();
 </template>
 ```
 
-The point names are the hook's value with a dash in place of the dot: `content-start`, `simple-layout-end`, `footer`. A host that replaces a shell slot, such as `header` or `brand`, loses the hooks drawn inside that slot's default content, and mounts the slots itself.
+The point names are the hook's value with a dash in place of the dot: `content-start`, `simple-layout-end`, `footer`, `sidebar-nav-start`, `user-menu-profile-after`. A host that replaces a shell slot loses the hooks drawn inside that slot's default content, and mounts the slots itself. The `header` slot holds the top bar's start and end points and the user menu points in both layouts, and in the top navigation layout also the logo points and the global search points. The `search` slot holds all four global search points. The `brand` slot holds nothing of its own, since the logo points sit outside it. The top bar before and after points sit outside the `header` slot and stay.
+
+## Sidebar and top bar hooks
+
+Twelve hooks draw in the sidebar and the top bar. They reach every page they are scoped to, like the layout hooks above, and a host that mounts its own chrome places them with `OrielHookSlot`.
+
+| Hook | Draws |
+| --- | --- |
+| `PanelsRenderHook::SidebarStart` | First in the sidebar, above the brand |
+| `PanelsRenderHook::SidebarLogoBefore` and `SidebarLogoAfter` | Above and below the brand |
+| `PanelsRenderHook::SidebarNavStart` and `SidebarNavEnd` | First and last inside the navigation |
+| `PanelsRenderHook::SidebarFooter` | Last in the sidebar, below the navigation and the footer |
+| `PanelsRenderHook::TopbarBefore` and `TopbarAfter` | Above and below the top bar, outside it |
+| `PanelsRenderHook::TopbarStart` and `TopbarEnd` | First and last inside the top bar |
+| `PanelsRenderHook::TopbarLogoBefore` and `TopbarLogoAfter` | Before and after the brand in the top bar, in the top navigation layout only |
+
+The sidebar points are drawn expanded and in the phone sheet, and hidden in the collapsed icon rail, where there is no room for a node. The top navigation layout has no sidebar on a desktop, so the sidebar points do not draw there, and a phone keeps the sheet with all six. The top bar is the header row beside the page in the sidebar layout and the bar across the top in the top navigation layout. The two logo points draw in the top navigation layout only, because the sidebar layout's brand lives in the sidebar, where the sidebar logo points are.
+
+![The sidebar and top bar points in the sidebar layout](/images/advanced/render-hooks/chrome-sidebar.png)
+
+![The same points with the sidebar collapsed to its icon rail](/images/advanced/render-hooks/shell-rail.png)
+
+![The sidebar points in the phone sheet](/images/advanced/render-hooks/shell-phone-sheet.png)
+
+![The top bar points in the top navigation layout](/images/advanced/render-hooks/chrome-top-navigation.png)
+
+Filament draws the logo points beside the logo in one row. Oriel draws the sidebar's two above and below the brand, because a node in the brand's row would squeeze the brand out of it.
+
+## User menu hooks
+
+Four hooks draw around the user menu and inside it.
+
+| Hook | Draws |
+| --- | --- |
+| `PanelsRenderHook::UserMenuBefore` and `UserMenuAfter` | Before and after the menu's avatar button |
+| `PanelsRenderHook::UserMenuProfileBefore` and `UserMenuProfileAfter` | Inside the open menu, above and below the reader's name |
+
+The two profile points draw menu items, so they take actions only, and a node that is not an action throws. An action in a profile hook fires when selected and closes the menu, and it can open a modal. An action that requires confirmation throws, because a menu item has no dialog to confirm in. Filament draws any markup at these points. Oriel offers actions, since a menu is a list of items.
+
+![The user menu with a hooked item above and below the reader's name](/images/advanced/render-hooks/shell-user-menu.png)
+
+## Global search hooks
+
+Four hooks draw around the global search field and inside its container.
+
+| Hook | Draws |
+| --- | --- |
+| `PanelsRenderHook::GlobalSearchBefore` and `GlobalSearchAfter` | Above and below, or before and after, the field's container |
+| `PanelsRenderHook::GlobalSearchStart` and `GlobalSearchEnd` | First and last inside the container, around the field |
+
+In the sidebar layout the field sits in the sidebar and the nodes stack around it. In the top navigation layout they sit in a row. The points draw wherever the shell draws the field, and a collapsed icon rail, which has a search button in place of the field, draws none of them. Filament draws the before and after points only in its top bar, beside a field that is in the top bar.
+
+![A search result list open in the top navigation layout, with a hook on each side of the field](/images/advanced/render-hooks/shell-global-search.png)
 
 ## Relation manager hooks
 
@@ -267,7 +319,7 @@ Call `OrielView::flushRenderHooks()` after a test that registers a hook, so the 
 
 ## What a hook cannot do
 
-The sidebar, the top bar, the user menu and the global search have no hook yet. Nothing adds a script, a style or a tag to the document head, because that is markup. Nor can a hook replace a table's header cells or its filter indicators. A hook only adds nodes.
+Sixteen of Filament's panel hooks are not here, and each has a reason. Nothing adds a script, a style or a tag to the document head, because that is markup, which covers the head, styles and scripts hooks. There are no sign in, register or password reset form hooks, because Oriel owns no such form, and no tenant menu hooks, because it has no tenancy. Nor can a hook replace a table's header cells or its filter indicators. A hook only adds nodes.
 
 ## Method reference
 

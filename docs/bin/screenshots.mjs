@@ -1964,7 +1964,7 @@ const shots = [
     {
         file: 'advanced/render-hooks/chrome-top-navigation',
         path: '/oriel-render-hooks' + query({ hooks: '', shell: 'top', as: 'owner@example.com' }),
-        viewport: { width: 1280, height: 1100 },
+        viewport: { width: 2100, height: 1100 },
     },
     {
         file: 'advanced/render-hooks/chrome-phone',
@@ -1977,6 +1977,43 @@ const shots = [
         viewport: { width: 1280, height: 1100 },
         steps: async (page) => {
             await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
+        },
+    },
+    {
+        file: 'advanced/render-hooks/shell-rail',
+        path: '/oriel-render-hooks' + query({ hooks: '', as: 'owner@example.com' }),
+        viewport: { width: 1280, height: 900 },
+        steps: async (page) => {
+            await page.evaluate(() => { document.cookie = 'sidebar_state=false; path=/'; });
+            await page.reload();
+            await page.locator('[data-slot="sidebar"][data-state="collapsed"]').waitFor();
+        },
+    },
+    {
+        file: 'advanced/render-hooks/shell-phone-sheet',
+        path: '/oriel-render-hooks' + query({ hooks: '', as: 'owner@example.com' }),
+        viewport: { width: 390, height: 844 },
+        steps: async (page) => {
+            await page.locator('[data-slot="sidebar-trigger"]').click();
+            await page.locator('[data-slot="sidebar"][data-mobile="true"]').waitFor();
+        },
+    },
+    {
+        file: 'advanced/render-hooks/shell-user-menu',
+        path: '/oriel-render-hooks' + query({ hooks: '', as: 'owner@example.com' }),
+        viewport: { width: 1280, height: 500 },
+        steps: async (page) => {
+            await page.locator('[data-slot="shell-user-menu-trigger"]').click();
+            await page.locator('[data-slot="shell-user-menu"]').waitFor();
+        },
+    },
+    {
+        file: 'advanced/render-hooks/shell-global-search',
+        path: '/oriel-render-hooks' + query({ hooks: '', shell: 'top', as: 'owner@example.com' }),
+        viewport: { width: 2100, height: 500 },
+        steps: async (page) => {
+            await page.locator('[data-slot="global-search-input"]').fill('nder');
+            await page.locator('[data-slot="global-search-results"]').getByText('Renderer audit').waitFor();
         },
     },
     {
