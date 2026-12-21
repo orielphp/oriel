@@ -1949,7 +1949,7 @@ const shots = [
         file: 'advanced/render-hooks/sub-navigation-phone',
         path: '/blog/posts/1' + query({ hooks: '', subnav: 'start', as: 'owner@example.com' }),
         viewport: { width: 412, height: 900 },
-        target: (page) => [page.locator('[data-region="mobile"]'), page.locator('[data-slot="sub-navigation-aside"]')],
+        target: (page) => page.locator('[data-region="mobile"]'),
     },
     {
         file: 'advanced/render-hooks/tabs',
