@@ -160,6 +160,8 @@ The sidebar draws the children indented under their parent, but only while the p
 
 A mistake in the declaration throws when the navigation is built, with the label and the group in the message: a parent that no item of the group has, a parent that sits in another group, a parent that is itself a child, or a parent with no icon. Filament drops such a child without a word. A child hidden by `visible()`, `hidden()` or a gate is left out like any item.
 
+A page may also draw its own links beside its content, with groups and badges, and v5's dropdown on a phone. See [sub navigation](/resources/sub-navigation).
+
 ## Adding the active icon
 
 You may draw a different icon while an item is the current one by setting `$activeNavigationIcon`, or overriding `getActiveNavigationIcon()`. It names an icon in the registry like `$navigationIcon`, and the sidebar and the top bar both draw it:

@@ -7,7 +7,7 @@ A record can have several pages: view, edit, and a page for each relationship yo
 
 ## Record sub navigation
 
-You may link a record's pages using the `getRecordSubNavigation()` method on the resource. Return the pages through the page's `generateNavigationItems()`. Pick where they draw with `$subNavigationPosition`: `Start` (the default, a column before the content on wide screens), `End` (a column after it) or `Top` (a row of tabs above it):
+You may link a record's pages using the `getRecordSubNavigation()` method on the resource. Return the pages through the page's `generateNavigationItems()`. Pick where they draw with `$subNavigationPosition`: `Start` (the default, a column before the content from `md` up), `End` (a column after it) or `Top` (a row of tabs above it):
 
 ```php
 use Oriel\Oriel\Page;
@@ -32,6 +32,51 @@ class PostResource extends Resource
 Each page is listed with its navigation label and icon. The defaults are "View" with an eye and "Edit" with a square pen, and a related records page uses its relationship's title. The page the reader is on is marked as the current one.
 
 Oriel leaves out a page the reader may not open. The view page asks the `view` policy, the edit page asks `update`, and a related records page asks the related model's `viewAny`. A page with `$shouldRegisterNavigation = false` is left out too.
+
+## A page's own sub navigation
+
+Any page that returns `withHeader()` from `content()` can draw a sub navigation. Return the links from the page's `getSubNavigation()` method, as `NavigationItem` and `NavigationGroup` objects, and place them with the static `getSubNavigationPosition()` or the `$subNavigationPosition` property:
+
+```php
+use Oriel\Oriel\Navigation\NavigationGroup;
+use Oriel\Oriel\Navigation\NavigationItem;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Pages\Concerns\InteractsWithHeader;
+use Oriel\Oriel\Pages\Enums\SubNavigationPosition;
+
+class Settings extends Page
+{
+    use InteractsWithHeader;
+
+    protected static ?SubNavigationPosition $subNavigationPosition = SubNavigationPosition::Start;
+
+    public function getSubNavigation(): array
+    {
+        return [
+            NavigationItem::make('Profile')->url('/settings/profile')->icon('user'),
+            NavigationGroup::make('Billing')->items([
+                NavigationItem::make('Invoices')->url('/settings/invoices')->badge('2', 'warning'),
+                NavigationItem::make('Payment methods')->url('/settings/payment-methods'),
+            ]),
+        ];
+    }
+
+    protected function content(): array
+    {
+        return $this->withHeader([/* ... */]);
+    }
+}
+```
+
+An item whose address is the current page's is marked as the current one. Say otherwise with `isActiveWhen()`. A page with an empty list draws no sub navigation.
+
+Items without a group draw first. Each group follows in the order of its first item, and its items are sorted by `sort()`. Give an item a group with `NavigationItem::group()` or by putting it in a `NavigationGroup::items()` list. An item takes an icon, a badge and a badge tooltip as it does in the sidebar. A sub navigation does not nest items, so an item that names a `parentItem()` throws.
+
+## On a phone
+
+From `md` (768 pixels) the sub navigation draws as a column at the start or the end, or as tabs at the top. Below `md` every position draws a button above the page header, named for the current item. It opens a menu with each group's name as a heading and every item as a link.
+
+The two phone render hooks, `page.sub-navigation.mobile-menu.before` and `page.sub-navigation.mobile-menu.after`, draw around that button. See [render hooks](/advanced/render-hooks).
 
 ## A page for a relationship
 
@@ -133,6 +178,10 @@ A page that declares its own table names the relationship from `$relationship`. 
 - `Resource::getRecordSubNavigation(Page $page): array` The pages linked from a record page. Static.
 - `Resource::$subNavigationPosition` (protected) A `SubNavigationPosition` of `Start`, `End` or `Top`. Defaults to `Start`.
 - `generateNavigationItems(array $components): array` Builds the links for the page classes you pass. Called on the page.
+- `Page::getSubNavigation(): array` The `NavigationItem` and `NavigationGroup` objects a plain page draws. None by default.
+- `Page::getSubNavigationPosition(): SubNavigationPosition` Where the page draws it. Static. Reads `$subNavigationPosition`, else `Start`.
+- `Page::$subNavigationPosition` (protected) A `SubNavigationPosition`. A record page's own value wins over its resource's.
+- `NavigationGroup::items(array $items)` The items a sub navigation draws under the group.
 - `ManageRelatedRecords::$relationManager` The relation manager the page draws.
 - `ManageRelatedRecords::$relationship` The relationship name, when the page declares its own table.
 - `ManageRelatedRecords::$relationshipTitle` The title that names the relationship, when the page declares its own table.

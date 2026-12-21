@@ -83,6 +83,18 @@ The breadcrumb trail moves from the header to the top of the page content. The `
 
 On a phone the bar has no navigation. The sidebar sheet opens from a button in the bar, as it does without `topNavigation`. A list too long for the bar scrolls sideways. The `variant` prop only styles the sidebar, so it has no effect here.
 
+## Hiding the sidebar entirely
+
+The sidebar shrinks to an icon rail when you collapse it. Set the `sidebarFullyCollapsibleOnDesktop` prop to hide it completely instead, so the page takes the whole width:
+
+```vue
+<OrielShell brand-name="Acme" sidebar-fully-collapsible-on-desktop>
+    <slot />
+</OrielShell>
+```
+
+The button in the top bar opens it again. A phone is unchanged, and the prop has no effect with `topNavigation`.
+
 ## Using a right to left layout
 
 Set `dir="rtl"` on the `html` element and the shell mirrors itself. The sidebar sits on the right, the page sits beside it, and the collapsed rail, the phone sheet and the notification panel open from the matching edge. The top bar, the badges and the menus mirror too. The shell follows the attribute as it changes, so a language switch needs no remount.
@@ -287,6 +299,7 @@ Props:
 | --- | --- | --- |
 | `variant` | `inset` | `inset`, or `sidebar` for a bordered sidebar. Ignored with `topNavigation`. |
 | `topNavigation` | `false` | Draw the navigation in the top bar. A labelled group opens as a menu. A phone keeps the sidebar sheet. |
+| `sidebarFullyCollapsibleOnDesktop` | `false` | Hide the desktop sidebar entirely when it is collapsed, instead of shrinking it to an icon rail. The button in the top bar opens it again. |
 | `brandName` | none | The name in the brand row, and its first letter in the tile. |
 | `brandSubtitle` | none | A line under the brand name. |
 | `homeUrl` | `/` | Where the brand row links. |

@@ -45,7 +45,7 @@ v5's navigation is a list of `NavigationItem` and `NavigationGroup` objects, whi
 - `extraSidebarAttributes()` and `extraTopbarAttributes()` on a group are not built. The collapsed state is in localStorage by label, where v5's is Alpine's `$persist` under `collapsedGroups`, so the two do not share it.
 - A group takes no enum, only a label, and `navigationGroups()` takes no enum class.
 - The collapse has no height animation: the content mounts and unmounts.
-- `parentItem()` and child items are slice 3, and clusters are slice 4.
+- Clusters are not built, and a sub navigation item that names a parent item throws where v5 nests it (amendment, slices 3 and 4). Parent items in the sidebar and the top bar are built, as is a plain page's sub navigation.
 
 ## Tests
 
@@ -70,3 +70,15 @@ Core: `tests/NavigationItemsTest.php` (canonical form, omitted keys, closures at
 24. **Sidebar.** The vendored `SidebarMenuSub*` parts draw the children under the parent, only while the parent or a child is current (fact 16). The vendored classes are already logical (`border-s`, an `rtl:` offset), so the indent follows the page direction with no override. The parent link carries `data-has-active-child` and a medium weight. The icon rail hides the sub menu through the vendored `group-data-[collapsible=icon]:hidden`, so only the parent shows there, where v5 shows a group dropdown.
 25. **Current rule.** A parent is current when it matches and no child is. Children join the longest prefix match, so a child url wins over its parent's. This holds in the top bar too.
 26. **Top bar.** A labelled group's menu lists a parent with its children as one block between separators (fact 17). An ungrouped parent draws as a menu button with the parent as its first entry, where v5 leaves the children unreachable.
+
+### Slice 4, sub navigation depth
+
+27. **`Page::getSubNavigation()`** returns a list of `NavigationItem` and `NavigationGroup`, none by default, and a static `Page::getSubNavigationPosition()` reads `$subNavigationPosition`, else `Start`. A plain page that returns `withHeader($body)` from `content()` draws a `sub-navigation` node around its body when the list is not empty. A resource's record pages take the page's `$subNavigationPosition` when it is set, else the resource's, as before.
+28. **`NavigationGroup::items(array $items)`** holds a group's items for a sub navigation, as v5's does. The sidebar ignores them: its items name their group with `NavigationItem::group()`.
+29. **Wire keys**, each omitted when unused: sub navigation item `group?: string`, `badge?: {value, color?, tooltip?}`. An item's `activeIcon` and `external` are dropped, since a sub navigation draws one icon and opens in place. The items arrive ordered as v5 orders them: items without a group, then each group in the order of its first item, items sorted by `sort()`. The renderer groups runs of one label, so the server owns the order.
+30. **Active.** An item that declares `isActiveWhen()` is active by its answer. Any other is active when its path equals the request's, where a record page's item is marked by the page class as before.
+31. **Misconfiguration throws.** A sub navigation item that names a parent item throws an `InvalidArgumentException`. Sub navigation parent items are not built.
+32. **Phone.** The aside, with its list and the hooks inside it, draws from `md`. Below `md` a button named for the active item (the list's label when none is active) opens a menu: each group's label as a header, every item a link with its own icon, badge and url, the active one `aria-current`. This is v5's dropdown. v5's mobile menu reads the badge, icon and url of the parent item for each child entry, which is a defect, so Oriel does not copy it. The `mobile-before` and `mobile-after` slots wrap the button, as v5's two hooks do. The menu is not modal, as every other dropdown in the renderer, so the page behind stays visible to assistive technology.
+33. **Breakpoint.** The sub navigation used `lg` for both the column and the stacked layout. It is `md` now, v5's. A tablet shows a column beside the content at 768px, where the page was stacked before. Aligned as an accidental difference, not a decision.
+34. **Top position and groups.** A group in the top row draws its label as muted text before its items with a rule before each group after the first. v5's top tabs were not read for groups, so this is Oriel's own drawing.
+35. **Fully collapsible desktop sidebar (D9).** The shell takes `sidebarFullyCollapsibleOnDesktop`, which draws the vendored sidebar with `collapsible="offcanvas"`, so a closed sidebar leaves the layout entirely where the default shrinks to an icon rail. The top bar trigger is unchanged and opens it. It is a shell prop, as `topNavigation` is, so core carries nothing.
