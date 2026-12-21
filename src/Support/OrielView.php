@@ -117,7 +117,7 @@ final class OrielView
     /** Whether any table or relation manager hook is registered, so a page with none walks no table. @internal */
     public static function hasTableHooks(): bool
     {
-        return array_any(array_keys(self::current()->hooks), static fn (string $name): bool => str_starts_with($name, 'table.') || str_starts_with($name, 'resource.relation-manager.'));
+        return array_any(array_keys(self::current()->hooks), static fn (string $name): bool => str_starts_with($name, 'table.') || str_starts_with($name, 'resource.relation-manager.') || str_contains($name, '.tabs.'));
     }
 
     /**

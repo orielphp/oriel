@@ -33,4 +33,18 @@ enum PanelsRenderHook: string
     case ResourcePagesListRecordsTableAfter = 'resource.pages.list-records.table.after';
     case ResourcePagesManageRelatedRecordsTableBefore = 'resource.pages.manage-related-records.table.before';
     case ResourcePagesManageRelatedRecordsTableAfter = 'resource.pages.manage-related-records.table.after';
+    case PageSubNavigationStartBefore = 'page.sub-navigation.start.before';
+    case PageSubNavigationStartAfter = 'page.sub-navigation.start.after';
+    case PageSubNavigationTopBefore = 'page.sub-navigation.top.before';
+    case PageSubNavigationTopAfter = 'page.sub-navigation.top.after';
+    case PageSubNavigationEndBefore = 'page.sub-navigation.end.before';
+    case PageSubNavigationEndAfter = 'page.sub-navigation.end.after';
+    case PageSubNavigationSidebarBefore = 'page.sub-navigation.sidebar.before';
+    case PageSubNavigationSidebarAfter = 'page.sub-navigation.sidebar.after';
+    case PageSubNavigationMobileMenuBefore = 'page.sub-navigation.mobile-menu.before';
+    case PageSubNavigationMobileMenuAfter = 'page.sub-navigation.mobile-menu.after';
+    case ResourcePagesListRecordsTabsStart = 'resource.pages.list-records.tabs.start';
+    case ResourcePagesListRecordsTabsEnd = 'resource.pages.list-records.tabs.end';
+    case ResourceTabsStart = 'resource.tabs.start';
+    case ResourceTabsEnd = 'resource.tabs.end';
 }

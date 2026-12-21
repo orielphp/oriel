@@ -39,6 +39,7 @@ use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Navigation\Concerns\HasNavigation;
 use Oriel\Oriel\Navigation\OrielNavigation;
 use Oriel\Oriel\Pages\ReactivePayload;
+use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Routing\PageRoutes;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -3313,6 +3314,10 @@ abstract class Page implements HasMiddleware
                 $table->hookRegion($hook->slot(), OrielView::nodes($hook, $this, ['table' => $table]));
             }
 
+            if ($table->getTabs() !== [] && $this->renderHookResource() !== null) {
+                $this->hookTabs($table);
+            }
+
             // A manager's table draws its two points inside the table's own regions: the table is
             // the manager's whole drawing, and a sibling of it would sit outside the manager's box.
             if (($manager = $table->getRelationManager()) !== null) {
@@ -3323,6 +3328,30 @@ abstract class Page implements HasMiddleware
         }
 
         return $components;
+    }
+
+    /**
+     * The tab strip's two ends: the resource's hooks first, then the list page's own, as one list
+     * (v5 names both pairs; which draws first is not in a source I could read, so this is a choice).
+     */
+    private function hookTabs(Table $table): void
+    {
+        $points = [
+            'tabs-start' => [PanelsRenderHook::ResourceTabsStart, ...($this instanceof ListRecords ? [PanelsRenderHook::ResourcePagesListRecordsTabsStart] : [])],
+            'tabs-end' => [PanelsRenderHook::ResourceTabsEnd, ...($this instanceof ListRecords ? [PanelsRenderHook::ResourcePagesListRecordsTabsEnd] : [])],
+        ];
+
+        foreach ($points as $slot => $hooks) {
+            $nodes = array_merge([], ...array_map(fn (PanelsRenderHook $hook): array => OrielView::nodes($hook, $this, ['table' => $table]), $hooks));
+
+            foreach ($nodes as $node) {
+                if ($node instanceof Table || $node instanceof Region || $node instanceof Form) {
+                    throw new InvalidArgumentException(sprintf('A %s cannot go in the tab strip\'s %s slot: it is a strip of links, and a table, a region or a form is a page body.', $node::class, $slot));
+                }
+            }
+
+            $table->hookRegion($slot, $nodes);
+        }
     }
 
     /**
