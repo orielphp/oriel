@@ -122,7 +122,9 @@ Oriel stores only what it would accept from the address. An unknown sort column,
 
 When several things could set the state on arrival, the order is a view named in the address, then the remembered state, then the default view. The default view still applies to a reader whose session holds nothing.
 
-A table that loads in a second request, such as a [deferred table](/tables/deferred-loading), a table in a [region](/tables/regions) or a relation manager table, cannot redirect, because the page has already loaded. It restores the remembered state inside its own request, bulk actions, select all and export act on the rows it drew, and the renderer then updates the address in place so the next sort or filter starts from what the reader sees. A relation manager remembers its state per owner record, so each record keeps its own.
+A table that loads in a second request, such as a [deferred table](/tables/deferred-loading), a table in a deferred [region](/tables/regions) or a relation manager table, cannot redirect, because the page has already loaded. It restores the remembered state inside its first fetch, bulk actions, select all and export act on the rows it drew, and the renderer then updates the address in place so the next sort or filter starts from what the reader sees. Only that first fetch restores. A table already on screen never takes state from the session, so a poll or a reload in one tab does not pick up what another tab stored, and it writes nothing either. A relation manager remembers its state per owner record, so each record keeps its own.
+
+A link prefetched by the host application neither writes nor redirects. Naming a value that equals the table's default stores nothing, because the table already draws it.
 
 A table that never reads the address cannot remember anything. A table built with `records()` refuses these methods with an exception. The table of a [modal table select](/forms/modal-table-select) ignores them, so a table class shared with a list page stays valid there.
 

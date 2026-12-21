@@ -611,6 +611,27 @@ abstract class Page implements HasMiddleware
     }
 
     /**
+     * What a partial reload draws for the first time, as the renderer says in X-Oriel-Mount and
+     * the server checks against what can defer: a deferred table whose key is listed, or any table
+     * of a deferred region (which the renderer marks with a bare 1). Anything else, or a header that names nothing, is a table on screen.
+     *
+     * @return Closure(Table): bool
+     */
+    private function mountsTable(?string $region): Closure
+    {
+        $mount = (string) $this->requestInstance?->header(PersistedTableState::MOUNT_HEADER);
+
+        if ($mount === '') {
+            return static fn (): bool => false;
+        }
+
+        $keys = array_map(rawurldecode(...), explode(',', $mount));
+        $deferredRegion = $region !== null && $this->regionDeclaration($region) instanceof DeferredRegion;
+
+        return static fn (Table $table): bool => $deferredRegion || ($table->isLoadingDeferred() && in_array($table->deferredLoadingKey(), $keys, true));
+    }
+
+    /**
      * Wires one scope (the page's content or one region) before anything reads it. A scope that
      * serializes also gets its tables' endpoints and its deferred nodes decided; one that only
      * finds an action to run or re-evaluate (the call route, a modal's reactive pass) never draws
@@ -622,7 +643,7 @@ abstract class Page implements HasMiddleware
     {
         // Before the action calls, which carry the request's query: a restored state rides them.
         if ($serializes && $this->visiting && $this->requestInstance !== null) {
-            PersistedTableState::apply($this->requestInstance, self::scopeTables($components));
+            PersistedTableState::apply($this->requestInstance, self::scopeTables($components), $this->mountsTable($region));
         }
 
         $this->prepareReactiveForms($components);

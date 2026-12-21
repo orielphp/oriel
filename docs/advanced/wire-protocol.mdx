@@ -65,7 +65,7 @@ Release the server and the renderer together.
 
 ## Reserved names
 
-Oriel keeps these names in the places where they travel. Do not use one for something else there. A form field named `_key` would collide with the framework. So would an extra page prop named `regions`, or a custom node whose prop means something else under one of these names. The list holds 54 names.
+Oriel keeps these names in the places where they travel. Do not use one for something else there. A form field named `_key` would collide with the framework. So would an extra page prop named `regions`, or a custom node whose prop means something else under one of these names. The list holds 55 names.
 
 Two of these collisions throw when you build. A field name that starts with `_oriel_` throws at `make()`, because the request keys below would read its value. So does a column key that is one of the nine table row names, because the cell would overwrite the row's own value. They are `_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps`, `_recordAction` and `_label`.
 
@@ -117,6 +117,7 @@ Two of these collisions throw when you build. A field name that starts with `_or
 | `updated` | re-evaluation payload | The field that just changed. |
 | `X-Oriel-Loaded` | request header | The deferred nodes the renderer has loaded. |
 | `X-Oriel-Table` | request header | Sent on a table's own state visits with the table's id. A table that remembers its state in the session treats a visit that carries none of a family as the reader clearing it. |
+| `X-Oriel-Mount` | request header | Sent on a request that draws something the page has not drawn yet: `1` for a region, or the keys of the deferred nodes it asks for. A table that remembers its state in the session restores only into such a request. |
 | `X-Oriel-Background` | request header | Sent by the renderer on every Inertia visit: `1` on a read nobody asked for (Inertia's own deferred and visible loads, a scope reload, a poll, a region refresh), which the server keeps neutral to the session, and `0` on the reader's own visits. |
 | `_oriel/reactive` | URL path segment | The page's re-evaluation endpoint. |
 | `_oriel/options` | URL path segment | The page's options endpoint, which answers an async select or filter's search. |

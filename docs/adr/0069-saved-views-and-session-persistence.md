@@ -147,3 +147,11 @@ The member list of the original row was stale. v5's `persistFiltersInSession()`,
 
 The row moves from `rejected` to `settled`. The divergences from v5 are the redirect where v5 restores silently, and that the page is not stored. The key is `oriel.tables.{sha1(page path)}.{table id}`, not v5's class keyed md5.
 
+## Amended 2026-12-21 (second): only a first fetch restores
+
+The silent restore of the first amendment fired on every partial reload that was not the table's own, so a poll or a reload of a table already drawn took state another tab had stored and rewrote the address under the reader. v5 reads the session only at mount. Two moments restore now: a non partial arrival (the redirect) and the first fetch of a table built in a second request.
+
+The renderer says which request is a first fetch with `X-Oriel-Mount`, sent by Inertia's own deferred load, a visible region's observer, a region retry and a deferred node's follow-up. Its value is a bare `1` for a region or the keys of the deferred nodes asked for. The server restores into a table only when the header names its key and the table defers, or when the table sits in a deferred region. A header that names nothing, a mount for another table, or none at all restores nothing, so doubt fails safe. A partial reload that is neither the table's own visit nor a mount skips the session entirely: it reads nothing, writes nothing and forgets nothing.
+
+A prefetch (`Purpose: prefetch`) is not a visit and is skipped whole. An explicit value that resolves to what an empty request resolves to is not stored.
+

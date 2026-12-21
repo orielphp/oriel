@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Support;
 
+use Closure;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Schema\Components\Table;
@@ -20,15 +21,26 @@ final class PersistedTableState
 {
     public const string OWN_VISIT_HEADER = 'X-Oriel-Table';
 
+    public const string MOUNT_HEADER = 'X-Oriel-Mount';
+
     public static function sessionKey(string $path, string $tableId): string
     {
         return 'oriel.tables.'.sha1(trim($path, '/')).'.'.$tableId;
     }
 
-    /** @param  list<Table>  $tables */
-    public static function apply(Request $request, array $tables): void
+    /**
+     * `$mounts` says whether a table is being drawn for the first time by this partial reload (a
+     * deferred table or region the renderer named in X-Oriel-Mount). Anything else that is partial
+     * and not the table's own visit is a table already on screen: a poll or a reload must neither
+     * restore into it nor write, or another tab's state would bleed in.
+     *
+     * @param  list<Table>  $tables
+     * @param  Closure(Table): bool  $mounts
+     */
+    public static function apply(Request $request, array $tables, Closure $mounts): void
     {
-        if (! $request->isMethod('GET') || ! $request->hasSession()) {
+        // A prefetch is not a visit: it must not write, and a redirect would be cached for a click that may never come.
+        if (! $request->isMethod('GET') || ! $request->hasSession() || $request->header('Purpose') === 'prefetch') {
             return;
         }
 
@@ -47,6 +59,10 @@ final class PersistedTableState
             ['state' => $state, 'view' => $named] = $table->sessionStateOf($request);
             $accepted = $table->acceptedSessionFamilies($state);
             $writes = $named || $request->header(self::OWN_VISIT_HEADER) === $table->deferredLoadingKey();
+
+            if ($partial && ! $writes && ! $mounts($table)) {
+                continue;
+            }
 
             $remembered = $writes ? [] : $table->acceptedSessionFamilies(self::stored($request, $key));
             $restore = array_diff_key($remembered, $state);

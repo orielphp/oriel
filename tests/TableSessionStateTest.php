@@ -10,10 +10,12 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Schema\Support\DeferredRegion;
 use Oriel\Oriel\Support\PersistedTableState;
 
 /*
@@ -199,12 +201,19 @@ it('forgets nothing for another table\'s visit or an unmarked reload', function 
     expect(tssState('tss', 'members'))->not->toBe([]);
 });
 
-it('restores silently inside a partial reload that is not the table\'s own, and tells the renderer', function (): void {
-    TssPage::$tables = fn (): array => [tssTable()->persistInSession()];
+const TSS_MOUNT = [...TSS_PARTIAL, 'X-Oriel-Loaded' => 'members', 'X-Oriel-Mount' => 'members'];
+
+function tssDeferredTable(): Table
+{
+    return tssTable()->deferLoading()->persistInSession();
+}
+
+it('restores silently inside the first fetch of a deferred table, and tells the renderer', function (): void {
+    TssPage::$tables = fn (): array => [tssDeferredTable()];
 
     $this->get('/tss?filter[role][values][]=admin&sort=-name', TSS_INERTIA)->assertOk();
 
-    $response = $this->get('/tss', TSS_PARTIAL)->assertOk();
+    $response = $this->get('/tss', TSS_MOUNT)->assertOk();
     $props = data_get($response->json('props.envelope.schema'), 'children.0.props');
 
     expect(array_column(tssRows($response), 'name'))->toBe(['Ada Lovelace'])
@@ -212,14 +221,54 @@ it('restores silently inside a partial reload that is not the table\'s own, and 
 });
 
 it('pins the restored state into the table\'s own calls', function (): void {
-    TssPage::$tables = fn (): array => [tssTable()->persistInSession()];
+    TssPage::$tables = fn (): array => [tssDeferredTable()];
 
     $this->get('/tss?filter[role][values][]=admin', TSS_INERTIA)->assertOk();
 
-    $response = $this->get('/tss', TSS_PARTIAL)->assertOk();
+    $response = $this->get('/tss', TSS_MOUNT)->assertOk();
     $bulk = urldecode((string) data_get($response->json('props.envelope.schema'), 'children.0.props.toolbarActions.0.props.action'));
 
     expect($bulk)->toContain('filter[role][values][0]=admin')->toContain('bulk=1');
+});
+
+it('never restores into a table that is already drawn, so another tab\'s state does not bleed in', function (array $headers): void {
+    TssPage::$tables = fn (): array => [tssDeferredTable()];
+
+    // Tab two stored a filter beside the sort tab one's address carries.
+    $this->get('/tss?sort=-name&filter[role][values][]=admin', TSS_INERTIA)->assertOk();
+    $before = tssState();
+
+    $response = $this->get('/tss?sort=-name', $headers)->assertOk();
+
+    expect(data_get($response->json('props.envelope.schema'), 'children.0.props'))->not->toHaveKey('restoredQuery')
+        ->and(array_column(tssRows($response), 'name'))->toHaveCount(3)
+        ->and(tssState())->toBe($before);
+})->with([
+    'a poll' => [[...TSS_PARTIAL, 'X-Oriel-Loaded' => 'members']],
+    'a mount that names another table' => [[...TSS_PARTIAL, 'X-Oriel-Loaded' => 'members', 'X-Oriel-Mount' => 'guests']],
+    'a mount marker that names no key' => [[...TSS_PARTIAL, 'X-Oriel-Loaded' => 'members', 'X-Oriel-Mount' => '1']],
+]);
+
+it('leaves the session alone for a poll, whatever the address carries', function (): void {
+    TssPage::$tables = fn (): array => [tssTable()->persistInSession()];
+
+    $this->get('/tss?sort=-name&search=ada', TSS_INERTIA)->assertOk();
+    $before = tssState();
+
+    $this->get('/tss?sort=name', TSS_PARTIAL)->assertOk();
+    $this->get('/tss', TSS_PARTIAL)->assertOk();
+
+    expect(tssState())->toBe($before);
+});
+
+it('does not restore into a table that is not deferred, even when a mount is named', function (): void {
+    TssPage::$tables = fn (): array => [tssTable()->persistInSession()];
+
+    $this->get('/tss?sort=-name', TSS_INERTIA)->assertOk();
+
+    $props = data_get($this->get('/tss', TSS_MOUNT)->assertOk()->json('props.envelope.schema'), 'children.0.props');
+
+    expect($props)->not->toHaveKey('restoredQuery');
 });
 
 it('names no restoredQuery when nothing was restored', function (): void {
@@ -303,4 +352,70 @@ it('strips the flags from a picker table, which shares its configuration with a 
     $table = ModalTableSelect::make('owner')->tableConfiguration(TssPickerTable::class)->getTable();
 
     expect($table->persistsSortInSession())->toBeFalse()->and($table->persistsFiltersInSession())->toBeFalse();
+});
+
+it('stores no value the resolvers read as the default, so an explicit default is the same as none', function (): void {
+    TssPage::$tables = fn (): array => [tssTable()->persistInSession()];
+
+    $this->get('/tss?per_page=10', TSS_INERTIA)->assertOk();
+
+    expect(tssState())->not->toHaveKey('per_page');
+});
+
+it('neither writes nor redirects for a prefetch', function (): void {
+    TssPage::$tables = fn (): array => [tssTable()->persistInSession()];
+
+    $this->get('/tss?sort=-name', [...TSS_INERTIA, 'Purpose' => 'prefetch'])->assertOk();
+    expect(tssState())->toBe([]);
+
+    $this->get('/tss?sort=-name', TSS_INERTIA)->assertOk();
+    $this->get('/tss', [...TSS_INERTIA, 'Purpose' => 'prefetch'])->assertOk();
+});
+
+class TssRegionPage extends Page
+{
+    public static bool $deferred = false;
+
+    protected function content(): array
+    {
+        return [Region::make('side')];
+    }
+
+    protected function regions(): array
+    {
+        $factory = fn (): array => [tssTable()->queryStringIdentifier('side')->persistInSession()];
+
+        return ['side' => self::$deferred ? DeferredRegion::make($factory) : $factory];
+    }
+}
+
+function tssRegionProps(mixed $response): array
+{
+    return (array) data_get($response->json('props.regions.side'), '0.props');
+}
+
+it('restores a plain region\'s table through the arrival redirect, and never inside a later reload of it', function (): void {
+    TssRegionPage::$deferred = false;
+    Route::middleware('web')->group(fn () => Page::route('tss-region', TssRegionPage::class));
+    $region = [...TSS_INERTIA, 'X-Inertia-Partial-Component' => 'OrielPage', 'X-Inertia-Partial-Data' => 'regions.side'];
+
+    $this->get('/tss-region?side[sort]=-name', TSS_INERTIA)->assertOk();
+    expect(session()->get(PersistedTableState::sessionKey('tss-region', 'members')))->toBe(['sort' => '-name']);
+
+    $this->get('/tss-region', TSS_INERTIA)->assertRedirect();
+    expect(tssRegionProps($this->get('/tss-region', $region)->assertOk()))->not->toHaveKey('restoredQuery')
+        ->and(tssRegionProps($this->get('/tss-region', [...$region, 'X-Oriel-Mount' => '1'])->assertOk()))->not->toHaveKey('restoredQuery');
+});
+
+it('restores the first fetch of a deferred region silently, and not its polls', function (): void {
+    TssRegionPage::$deferred = true;
+    Route::middleware('web')->group(fn () => Page::route('tss-region', TssRegionPage::class));
+    $region = [...TSS_INERTIA, 'X-Inertia-Partial-Component' => 'OrielPage', 'X-Inertia-Partial-Data' => 'regions.side'];
+
+    $this->get('/tss-region?side[sort]=-name&side[filter][role][values][]=admin', [...$region, 'X-Oriel-Mount' => '1'])->assertOk();
+
+    $mounted = $this->get('/tss-region', [...$region, 'X-Oriel-Mount' => '1'])->assertOk();
+
+    expect(tssRegionProps($mounted)['restoredQuery'])->toBe(['side[filter][role][values][0]' => 'admin', 'side[sort]' => '-name'])
+        ->and(tssRegionProps($this->get('/tss-region', $region)->assertOk()))->not->toHaveKey('restoredQuery');
 });

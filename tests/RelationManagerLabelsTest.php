@@ -228,7 +228,7 @@ it('remembers a manager table per owner and restores it silently inside the regi
         $request = Request::create("/lb-projects/{$owner}/edit?{$query}", 'GET', server: ['HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'OrielPage']);
         $request->setLaravelSession(app('session.store'));
         $table = LbRememberingManager::getTable(LbProject::find($owner));
-        PersistedTableState::apply($request, [$table]);
+        PersistedTableState::apply($request, [$table], static fn (): bool => true);
 
         return $table->toNode()['props']['restoredQuery'] ?? null;
     };
