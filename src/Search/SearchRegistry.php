@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Search;
 use InvalidArgumentException;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Support\ComponentCache;
+use Oriel\Oriel\Support\Registrations;
 use SplFileInfo;
 use Symfony\Component\Finder\Finder;
 
@@ -51,16 +52,18 @@ final class SearchRegistry
      */
     public static function resources(): array
     {
-        if (self::$cache !== null) {
-            return self::$cache;
+        if (self::$cache === null) {
+            /** @var array<mixed>|null $explicit */
+            $explicit = config('oriel.search.resources');
+
+            self::$cache = is_array($explicit) && $explicit !== []
+                ? self::validated($explicit, 'oriel.search.resources')
+                : ComponentCache::resources() ?? self::discovered();
         }
 
-        /** @var array<mixed>|null $explicit */
-        $explicit = config('oriel.search.resources');
-
-        return self::$cache = is_array($explicit) && $explicit !== []
-            ? self::validated($explicit, 'oriel.search.resources')
-            : ComponentCache::resources() ?? self::discovered();
+        // Read time, never cached: a package's registrations merge with the scan, the cache file
+        // and the explicit list alike, so a stale cache cannot drop or double one.
+        return array_values(array_unique([...self::$cache, ...self::validated(Registrations::resources(), 'Oriel::resources()')]));
     }
 
     /**

@@ -17,6 +17,7 @@ use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Search\SearchRegistry;
 use Oriel\Oriel\Support\ComponentCache;
+use Oriel\Oriel\Support\Registrations;
 use ReflectionProperty;
 
 /**
@@ -161,9 +162,9 @@ final class OrielNavigation
             // getUrl() would throw RouteNotFoundException on every page visit. Discovery skips what
             // it cannot use; the explicit list throws, as it does for search.
             if (! Route::has($resource::getSlug().'.index')) {
-                if (is_array($explicit) && $explicit !== []) {
+                if ((is_array($explicit) && $explicit !== []) || in_array($resource, Registrations::resources(), true)) {
                     throw new InvalidArgumentException(sprintf(
-                        'oriel.search.resources lists %s, which has no registered index route. Call %s::routes() from a routes file, or remove it from the list.',
+                        '%s is listed in oriel.search.resources or registered with Oriel::resources(), and has no registered index route. Call %s::routes() from a routes file, or remove it.',
                         $resource,
                         class_basename($resource),
                     ));
@@ -195,7 +196,8 @@ final class OrielNavigation
 
     /**
      * The listable pages and their urls: the explicit `oriel.navigation.pages` list when it is not
-     * empty, else every routed page that declares a navigation static.
+     * empty, else every routed page that declares a navigation static, then the pages a package
+     * registered with `Oriel::pages()` either way.
      *
      * @return array<class-string<Page>, string>
      */
@@ -204,23 +206,25 @@ final class OrielNavigation
         $routed = self::$routed ??= ComponentCache::pages() ?? self::routedPages();
         $explicit = config('oriel.navigation.pages');
 
-        if (! is_array($explicit) || $explicit === []) {
-            return array_filter($routed, self::declaresNavigation(...), ARRAY_FILTER_USE_KEY);
-        }
-
+        $registered = Registrations::pages();
         $pages = [];
 
-        foreach ($explicit as $page) {
+        if (! is_array($explicit) || $explicit === []) {
+            $pages = array_filter($routed, self::declaresNavigation(...), ARRAY_FILTER_USE_KEY);
+            $explicit = [];
+        }
+
+        foreach ([...$explicit, ...$registered] as $page) {
             if (! is_string($page) || ! is_subclass_of($page, Page::class)) {
                 throw new InvalidArgumentException(sprintf(
-                    'oriel.navigation.pages lists "%s", which is not a %s subclass.',
+                    'oriel.navigation.pages or Oriel::pages() lists "%s", which is not a %s subclass.',
                     is_string($page) ? $page : get_debug_type($page),
                     Page::class,
                 ));
             }
 
             $pages[$page] = $routed[$page] ?? throw new InvalidArgumentException(sprintf(
-                'oriel.navigation.pages lists %s, which no GET route without a required parameter binds. A page in the navigation needs a url to open.',
+                'oriel.navigation.pages or Oriel::pages() lists %s, which no GET route without a required parameter binds. A page in the navigation needs a url to open.',
                 $page,
             ));
         }

@@ -18,6 +18,7 @@ use Oriel\Oriel\Results\CreatedOption;
 use Oriel\Oriel\Results\UpdatedOption;
 use Oriel\Oriel\Schema\ComponentConfiguration;
 use Oriel\Oriel\Support\OrielView;
+use Oriel\Oriel\Support\Registrations;
 use Oriel\Oriel\Testing\NotificationAssertions;
 use Oriel\Oriel\Translation\LanguageFallbackLoader;
 use Oriel\Oriel\Uploads\PruneUploadsCommand;
@@ -96,6 +97,14 @@ class OrielServiceProvider extends PackageServiceProvider
         );
 
         $this->app->booted(static fn (Application $app): mixed => $app->make(OrielView::SCOPED));
+
+        // Package registrations (resources, pages, translation namespaces), wired the same way.
+        $this->app->scoped(
+            Registrations::SCOPED,
+            static fn (Application $app): Registrations => clone $app->make(Registrations::class),
+        );
+
+        $this->app->booted(static fn (Application $app): mixed => $app->make(Registrations::SCOPED));
     }
 
     #[\Override]

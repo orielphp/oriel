@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Translation;
 
 use Illuminate\Contracts\Translation\Loader;
+use Oriel\Oriel\Support\Registrations;
 
 /**
  * Oriel's interface strings ship under a language (`en`), and Laravel does not fall back from a
@@ -24,7 +25,7 @@ final readonly class LanguageFallbackLoader implements Loader
     {
         $lines = $this->loader->load($locale, $group, $namespace);
 
-        if ($namespace !== self::NAMESPACE || $lines !== []) {
+        if ($lines !== [] || ($namespace !== self::NAMESPACE && ! in_array($namespace, Registrations::translations(), true))) {
             return $lines;
         }
 
