@@ -64,8 +64,13 @@ dataset('containers', array_map(static fn (Closure $make): array => [$make], con
 it('covers every container that uses the concern, so a new one without a test fails here', function (): void {
     $users = [];
 
+    // The fields have their own table in FieldExtraAttributesTest.
     foreach (glob(__DIR__.'/../src/Schema/Components/{,*/}*.php', GLOB_BRACE) as $file) {
         $class = 'Oriel\\Oriel\\Schema\\Components\\'.str_replace('/', '\\', substr($file, strlen(__DIR__.'/../src/Schema/Components/'), -4));
+
+        if (str_starts_with($class, 'Oriel\\Oriel\\Schema\\Components\\Fields\\')) {
+            continue;
+        }
 
         if (class_exists($class) && in_array(CanReceiveExtraAttributes::class, class_uses_recursive($class), true)) {
             $users[] = $class;

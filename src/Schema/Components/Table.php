@@ -152,7 +152,7 @@ final class Table extends Component implements DefersLoading
      *
      * @var list<string>
      */
-    public const array RESERVED_ROW_KEYS = ['_key', '_url', '_selectable', '_class', '_hiddenActions', '_actionUrls', '_actionProps', '_recordAction', '_label'];
+    public const array RESERVED_ROW_KEYS = ['_key', '_url', '_selectable', '_class', '_hiddenActions', '_actionUrls', '_actionProps', '_recordAction', '_label', '_linkAttributes'];
 
     /** See resolvePage(). */
     private const int MAX_PAGE = 1_000_000_000;
@@ -1581,7 +1581,7 @@ final class Table extends Component implements DefersLoading
             $row[$key] = $column->serializeCell($column->cellState($record, fn (): mixed => $this->resolveArrayState($record, $key)), $record);
         }
 
-        return $this->withRecordAction($this->withRecordActionState($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record), $record), $record, $rowKey), $record);
+        return $this->withRecordAction($this->withRecordActionState($this->withRecordClasses($this->withSelectable($this->withRecordLinkAttributes($this->withRecordUrl($row, $record, $rowKey), $record), $record), $record), $record, $rowKey), $record);
     }
 
     /**
@@ -2282,7 +2282,7 @@ final class Table extends Component implements DefersLoading
             $row[$key] = $column->serializeCell($column->cellState($model, fn (): mixed => $this->resolveRecordState($model, $key)), $model);
         }
 
-        return $this->withRecordLabel($this->withRecordAction($this->withRecordActionState($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model), $model, $rowKey), $model), $model);
+        return $this->withRecordLabel($this->withRecordAction($this->withRecordActionState($this->withRecordClasses($this->withSelectable($this->withRecordLinkAttributes($this->withRecordUrl($row, $model, $rowKey), $model), $model), $model), $model, $rowKey), $model), $model);
     }
 
     /**

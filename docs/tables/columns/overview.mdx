@@ -49,7 +49,7 @@ TextColumn::make('email')
 
 A key may also be a dot path into a cast JSON attribute or a relationship, such as `owner.name`. [Relationships and aggregates](/tables/columns/relationships) covers paths and the columns that count or total related rows.
 
-A key cannot be a name that a row carries for itself: `_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps`, `_recordAction` or `_label`. `make()` throws on them, because the cell would overwrite the row's own value. Pick another key and set the header text with `label()`.
+A key cannot be a name that a row carries for itself: `_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps`, `_recordAction`, `_label` or `_linkAttributes`. `make()` throws on them, because the cell would overwrite the row's own value. Pick another key and set the header text with `label()`.
 
 ## Setting a header label
 

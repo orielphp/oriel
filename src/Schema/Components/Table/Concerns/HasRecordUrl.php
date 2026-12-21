@@ -76,13 +76,40 @@ trait HasRecordUrl
             return [];
         }
 
-        $this->refuseRecordReadingBag('recordLink', 'record link');
+        // A closure that asks for the record resolves per row, in withRecordLinkAttributes().
+        if ($this->extraAttributesReadRecord('recordLink')) {
+            return [];
+        }
 
         $attributes = $this->resolvedExtraAttributes('recordLink');
 
         self::refuseRecordLinkHref($attributes);
 
         return $attributes === [] ? [] : ['extraRecordLinkAttributes' => (object) $attributes];
+    }
+
+    /**
+     * The per row arm: a bag whose closure asks for the record resolves here, for a row that draws
+     * an anchor, and rides that row as `_linkAttributes`. Nothing reads the record, nothing is sent.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    protected function withRecordLinkAttributes(array $row, mixed $record): array
+    {
+        if (! isset($row['_url']) || ! $this->extraAttributesReadRecord('recordLink')) {
+            return $row;
+        }
+
+        $attributes = $this->resolvedExtraAttributes('recordLink', ['record' => $record]);
+
+        self::refuseRecordLinkHref($attributes);
+
+        if ($attributes !== []) {
+            $row['_linkAttributes'] = (object) $attributes;
+        }
+
+        return $row;
     }
 
     public function openRecordUrlInNewTab(bool|Closure $condition = true): static

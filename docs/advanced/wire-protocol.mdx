@@ -65,7 +65,7 @@ Release the server and the renderer together.
 
 ## Reserved names
 
-Oriel keeps these names in the places where they travel. Do not use one for something else there. A form field named `_key` would collide with the framework. So would an extra page prop named `regions`, or a custom node whose prop means something else under one of these names. The list holds 55 names.
+Oriel keeps these names in the places where they travel. Do not use one for something else there. A form field named `_key` would collide with the framework. So would an extra page prop named `regions`, or a custom node whose prop means something else under one of these names. The list holds 56 names.
 
 Two of these collisions throw when you build. A field name that starts with `_oriel_` throws at `make()`, because the request keys below would read its value. So does a column key that is one of the nine table row names, because the cell would overwrite the row's own value. They are `_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps`, `_recordAction` and `_label`.
 
@@ -87,6 +87,7 @@ Two of these collisions throw when you build. A field name that starts with `_or
 | `_actionProps` | table row | The label, icon, tooltip, color and disabled flag of the row actions whose closures read the record, resolved for this record, by action key. |
 | `_recordAction` | table row | The key of the row action a click on the row fires, from `recordAction()`. |
 | `_label` | table row | The record's title, which names a row link drawn over a blank cell: on a row with a record url, or on every row when the table names a title (`recordTitle()`, `recordTitleAttribute()`), and in a ModalTableSelect the option label its pick writes. |
+| `_linkAttributes` | table row | The attributes of the row's record link, for a table whose `extraRecordLinkAttributes()` closure reads the record, resolved for this row. |
 | `envelope` | page prop | The built envelope. |
 | `title` | page prop | The page title. |
 | `regions` | page prop | Declared regions, addressed as `regions.<name>`. A name that starts with `hook-` is reserved for the shell's render hook regions. |

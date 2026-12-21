@@ -5,9 +5,10 @@ declare(strict_types=1);
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
-// `extraRecordLinkAttributes()`, v5's bag for the anchor that opens a record. It is table level:
-// one bag for every row's anchor, resolved once, so a closure cannot read a record where v5
-// evaluates it per row. A table with no record url has no anchor, so the bag reaches nothing there.
+// `extraRecordLinkAttributes()`, v5's bag for the anchor that opens a record. An array or a closure
+// that reads no record is table level: one bag, resolved once. A closure that asks for the record
+// resolves per row, as v5 evaluates it, and rides that row under `_linkAttributes`. A table with no
+// record url has no anchor, so the bag reaches nothing there.
 
 function recordLinkTable(): Table
 {
@@ -50,10 +51,53 @@ it('refuses a list where a map was meant', function (): void {
     expect(fn () => recordLinkTable()->extraRecordLinkAttributes(['data-flag']))->toThrow(InvalidArgumentException::class, 'non-empty string');
 });
 
-it('refuses a closure that asks for the record, which a table level bag cannot read', function (): void {
-    $table = recordLinkTable()->extraRecordLinkAttributes(fn (array $record): array => ['data-id' => $record['_key']]);
+it('resolves a closure that asks for the record once per row, and carries nothing on the table', function (): void {
+    $table = Table::make('people')
+        ->columns([TextColumn::make('name')])
+        ->records([['_key' => '1', 'name' => 'Ada'], ['_key' => '2', 'name' => 'Grace']])
+        ->recordUrl('/people/{key}')
+        ->extraRecordLinkAttributes(fn (array $record): array => ['data-id' => $record['_key'], 'aria-label' => 'Open '.$record['name']]);
 
-    expect(fn () => $table->toNode())->toThrow(InvalidArgumentException::class, 'cannot read a record');
+    $props = jsonTableProps($table);
+
+    expect($props)->not->toHaveKey('extraRecordLinkAttributes')
+        ->and($props['rows'][0]['_linkAttributes'])->toBe(['data-id' => '1', 'aria-label' => 'Open Ada'])
+        ->and($props['rows'][1]['_linkAttributes'])->toBe(['data-id' => '2', 'aria-label' => 'Open Grace']);
+});
+
+it('folds a literal layer and a record reading layer per row, in declaration order', function (): void {
+    $props = jsonTableProps(
+        recordLinkTable()
+            ->extraRecordLinkAttributes(['data-a' => 'literal', 'data-b' => 'literal'])
+            ->extraRecordLinkAttributes(fn (array $record): array => ['data-b' => 'row '.$record['_key']], merge: true),
+    );
+
+    expect($props)->not->toHaveKey('extraRecordLinkAttributes')
+        ->and($props['rows'][0]['_linkAttributes'])->toBe(['data-a' => 'literal', 'data-b' => 'row 1']);
+});
+
+it('sends the per row bag only on a row that draws an anchor, and never when nothing reads the record', function (): void {
+    $bare = Table::make('people')->columns([TextColumn::make('name')])->records([['_key' => '1', 'name' => 'Ada']])
+        ->extraRecordLinkAttributes(fn (array $record): array => ['data-id' => $record['_key']]);
+
+    expect(array_keys(jsonTableProps($bare)['rows'][0]))->toBe(['_key', 'name'])
+        ->and(array_keys(jsonTableProps(recordLinkTable()->extraRecordLinkAttributes(fn (): array => ['data-a' => '1']))['rows'][0]))->toBe(['_key', 'name', '_url']);
+});
+
+it('runs the belt and refuses an href on the per row result too', function (): void {
+    expect(fn () => jsonTableProps(recordLinkTable()->extraRecordLinkAttributes(fn (array $record): array => ['href' => '/x'.$record['_key']])))
+        ->toThrow(InvalidArgumentException::class, 'cannot carry an href')
+        ->and(fn () => jsonTableProps(recordLinkTable()->extraRecordLinkAttributes(fn (array $record): array => ['a b' => '1'])))
+        ->toThrow(InvalidArgumentException::class, 'cannot be an HTML attribute name');
+
+    $hostile = ['onclick' => 'alert(1)', 'target' => '_blank'];
+
+    expect(jsonTableProps(recordLinkTable()->extraRecordLinkAttributes(fn (array $record): array => $hostile))['rows'][0]['_linkAttributes'])->toBe($hostile);
+});
+
+it('reserves the row key, so a column cannot take it', function (): void {
+    expect(Table::RESERVED_ROW_KEYS)->toContain('_linkAttributes')
+        ->and(fn () => TextColumn::make('_linkAttributes'))->toThrow(InvalidArgumentException::class, 'one of the names a table row carries for itself');
 });
 
 it('does not refuse the bag on a table with no record url yet, because a resource applies its default one later', function (): void {

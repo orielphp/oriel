@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\HasExtraContent;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
@@ -23,6 +24,7 @@ use TypeError;
  */
 abstract class Field extends Component
 {
+    use CanReceiveExtraAttributes;
     use Concerns\CanBeAutofocused;
     use Concerns\CanBeValidated;
     use Concerns\HasErrorMessageContent;

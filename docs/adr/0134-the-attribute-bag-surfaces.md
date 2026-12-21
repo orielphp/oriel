@@ -139,3 +139,35 @@ The record anchor's `href` recorded at :88 as the author's own value is now refu
 ## Amendment (2026-12-21, sixth): the base setter on summarizers
 
 The expectation that a summarizer has no element of its own in Oriel was wrong, and the read of the summary row settled it. The row draws a cell per summarized column, and inside it one div per summarizer holding its label and value, which is the element v5 binds a summarizer's bag on. `extraAttributes()` is built on `Summarizer`, so the four built-ins and a custom summarizer have it. The bag rides that summarizer's entry as `extraAttributes`, and an entry that carries one stops being the bare string the server sends for a single unlabelled summarizer, so a table that sets none sends exactly what it did. The renderer binds it on the entry div in the column's cell, in the heading cell a first column's summary shares, and in a row header, and a group summary row draws the same entries. The bag resolves once for the table, so a closure that asks for a record is refused, as for the table's own bags.
+
+## Amendment (2026-12-21, seventh): the base setter on every form field
+
+`extraAttributes()` is built on `Field`, so every field type has it through `CanReceiveExtraAttributes`, and on `MorphToSelect`, which is a fieldset and takes the bag on its `<fieldset>` as the other fieldsets do. The maintainer decided that the bag lands on v5's element for each field type, not on one wrapper, so the survey came first. v5 draws a field in PHP (`toEmbeddedHtml()`), so the element was read from the v5.9.0 field sources, and Context7 documents only the wrapper and input setters. The bag rides the node as an `extraAttributes` prop, sent only when the author set one, behind the shared belt, so a field without it costs nothing on the wire. A closure resolves through the same evaluation bag as the other field closures, so it may ask for `$get`, `$state`, `$record` and `$operation`, inside a repeater item and again on each reactive pass.
+
+| Field | v5 element | Oriel element | Difference |
+| --- | --- | --- | --- |
+| TextInput, ColorPicker, DatePicker, DateTimePicker, TimePicker, TagsInput | the input wrapper (`fi-input-wrp`) | the box that holds the affixes and the control | none, when the field has no affixes Oriel draws the box only while a bag is set |
+| Select (Country is a configured Select) | the input wrapper | the same box around the trigger or the combobox | none |
+| ModalTableSelect | a group around the badges and the trigger | the same box around the table trigger | the group is Oriel's box |
+| Textarea | a wrapper div around the textarea | a box drawn only while a bag is set | none |
+| Checkbox | the checkbox input, merged with the input bag | the checkbox button, merged with the input bag | the input bag wins a clash, as in v5 |
+| Toggle | the toggle button | the switch button | none, v5 has no input bag here either |
+| Radio | the `radiogroup` container | the radio group root | none |
+| CheckboxList | the options grid inside the outer group | the one `role="group"` grid | v5's outer group and its options grid are one element in Oriel |
+| ToggleButtons | the `group` or `radiogroup` container | the same container | none |
+| FileUpload | the outer `role="group"` | the file panel | none |
+| Hidden | the hidden input | the hidden input | no frame, so no wrapper bag |
+| KeyValue | the input wrapper | the `role="group"` that holds the rows | Oriel draws the group where v5 draws the wrapper |
+| MarkdownEditor, RichEditor | the input wrapper | the field's editor container (toolbar and surface) | the rich editor's input bag stays on the editing surface inside it |
+| Slider | the `role="group"` | the slider's group | none |
+| Repeater, Builder | the outer `role="group"` | a box around the items and the add control, drawn only while a bag is set | the frame's own element carries the wrapper bag, so a box keeps the two apart |
+| MorphToSelect | no consumer in v5 | the `<fieldset>` | the nearest element that wraps the same content |
+| Currency | none, Oriel only | a box around the input | follows TextInput |
+| Phone | none, Oriel only | the group of the country select and the number input | follows TextInput |
+| RuleBuilder | none, Oriel only | its `role="group"` | follows the input bag it already binds there, so base and input share it |
+
+The three bags land on three elements wherever v5 keeps them apart: the frame takes the wrapper bag, the base bag takes the element above, and the input bag takes the control, with the two cases above where v5 merges the base and input bags on one element. A renderer test mounts all twenty-four adapters with the three bags set and asserts the elements differ. The bag is bound ahead of the adapter's own attributes, so the adapter's `class`, `style` and handlers merge with it and its own `data-slot`, `id`, `name`, `dir`, role and ARIA win. Where the landing element is a vendored component (checkbox, switch, radio group) the bag first loses those keys in `baseThenInput()`, because a vendored root's own attributes sit below any fall through, and no vendored file was edited. A custom field a developer registers (`CustomField`) now has the setter, and its component receives the bag as an `extraAttributes` prop to bind where it likes. A repeater item's `Block` in a builder is not a field and has its own bag, which this amendment does not touch.
+
+## Amendment (2026-12-21, eighth): the record link bag resolves per record
+
+`extraRecordLinkAttributes()` kept one bag for the table and refused a closure that asked for the record, where v5 evaluates it for each record. A closure that reads the record now resolves per row, for a row that draws an anchor, and rides that row under the new reserved row key `_linkAttributes`. The table's own prop is then not sent, and every layer of the bag, literal or closure, resolves per row so declaration order folds as before. A bag no closure reads stays table level and costs the rows nothing. The per row result runs the belt and refuses an `href` as before. The key joins the reserved names a column cannot take, the wire protocol list and its count. No committed fixture changed, since no fixture sets a record link bag.

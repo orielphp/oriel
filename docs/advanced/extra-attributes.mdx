@@ -25,6 +25,7 @@ Each setter names a different element, so one component can carry several bags. 
 | `extraModalWindowAttributes()` | the modal card | any action that opens a modal |
 | `extraModalOverlayAttributes()` | the modal backdrop | any action that opens a modal |
 | `extraFieldWrapperAttributes()` | the frame around a field | every field type, and `FusedGroup` for its frame |
+| `extraAttributes()` | the element Filament binds for that field type, listed under Adding attributes to a field | every form field |
 | `extraInputAttributes()` | the control inside the field | text input, textarea, checkbox, color picker, native date, date and time and time pickers, radio, checkbox list, toggle buttons, select, tags input, file upload, rich editor, and the text input, checkbox and select columns |
 | `extraTriggerAttributes()` | the button that opens a calendar | the date and the date and time pickers, when not native |
 | `extraEntryWrapperAttributes()` | the frame around an entry | every entry type |
@@ -97,6 +98,30 @@ ActionGroup::make([
 - A select draws its listbox trigger, or its search input when it is searchable.
 - A radio group, checkbox list and toggle buttons draw one control per option, and the one bag goes on every option.
 - A rich editor has no input element. Its bag lands on the container that holds the editing surface, below the toolbar, which is the element Filament binds. It does not reach the editable text itself, so the surface keeps its own role, label and classes. A changed bag updates the container without rebuilding the editor.
+
+`extraAttributes()` lands on the element Filament binds for the field type, which is not always the wrapper. Oriel follows it per type:
+
+| Field | Lands on |
+| --- | --- |
+| `TextInput`, `Select`, `Country`, `TagsInput`, `ColorPicker`, `DatePicker`, `DateTimePicker`, `TimePicker`, `Currency` | the box that holds the affixes and the control, drawn only while the field has affixes or a bag |
+| `ModalTableSelect` | the box around the table trigger |
+| `Textarea` | a box around the textarea, drawn only while a bag is set |
+| `Checkbox` | the checkbox itself, merged with `extraInputAttributes()`, which wins a clash |
+| `Toggle` | the switch |
+| `Radio` | the radio group |
+| `CheckboxList` | the group that holds the options |
+| `ToggleButtons` | the group that holds the buttons |
+| `FileUpload` | the upload panel |
+| `Hidden` | the hidden input |
+| `KeyValue` | the group that holds the rows |
+| `MarkdownEditor`, `RichEditor` | the container that holds the toolbar and the editing surface |
+| `Slider` | the slider group |
+| `Repeater`, `Builder` | a box around the items and the add control, drawn only while a bag is set |
+| `MorphToSelect` | the fieldset |
+| `Phone` | the group that holds the country select and the number input |
+| `RuleBuilder` | the rule builder group |
+
+The adapter's own `class`, `style` and event handlers merge with yours, and a `data-slot`, `id`, `name`, `dir`, `role` or ARIA attribute the adapter sets itself is kept. A closure may ask for `$get`, `$state`, `$record` and `$operation` like the other field closures, and it runs again on each reactive pass.
 
 A date, date and time or time picker that is not native draws a calendar button or separate unit fields. It has no single input, so it throws on `extraInputAttributes()`. Use `extraTriggerAttributes()` for the calendar button:
 
@@ -181,7 +206,7 @@ Table::make('crew')
     ->query(User::query());
 ```
 
-The table's own bags, the record link bag and a column's heading bag resolve once when the table serializes, so a closure cannot read a record. A closure that asks for `$record` throws an `InvalidArgumentException` there. A table of layout columns draws no heading row and no table cell, so its columns throw on the header and cell bags. A table with no `recordUrl()` draws no record anchor, so an `extraRecordLinkAttributes()` bag on it lands on nothing. An `href` key in that bag throws, because the anchor's address is `recordUrl()`. It throws at the call for an array, and when the table serializes for a closure's result. A table with `paginated(false)` draws no pagination bar, so `extraPaginationAttributes()` throws there.
+The record link bag may read the record, as Filament's does. A closure that asks for `$record` runs once for each row that draws an anchor, and its result rides that row, so the table carries no bag of its own and a table whose closure reads nothing pays nothing. The table's own bags and a column's heading bag resolve once when the table serializes, so a closure cannot read a record. A closure that asks for `$record` throws an `InvalidArgumentException` there. A table of layout columns draws no heading row and no table cell, so its columns throw on the header and cell bags. A table with no `recordUrl()` draws no record anchor, so an `extraRecordLinkAttributes()` bag on it lands on nothing. An `href` key in that bag throws, because the anchor's address is `recordUrl()`. It throws at the call for an array, and when the table serializes for a closure's result. A table with `paginated(false)` draws no pagination bar, so `extraPaginationAttributes()` throws there.
 
 ## Replacing and merging
 
@@ -234,7 +259,7 @@ These shapes throw an `InvalidArgumentException` when you build the schema or wh
 
 - A name that cannot be an attribute. `extraAttributes(['data-flag'])` is a list, so its key is the integer `0`. Write `['data-flag' => true]`. A name with whitespace, a control character or one of `" ' > / =` throws. So does a key Vue reads as a prop and not an attribute: `ref`, `ref_for`, `ref_key`, `key`, `innerHTML`, `textContent`, `outerHTML`, `className`, `modelValue` and anything starting with `onVnode` or `__`.
 - A bag with nothing to land on. Examples are a pagination bag on a table with `paginated(false)` and a modal bag on an action that opens no modal. A trigger bag on an action group that `dropdown(false)` flattens into its parent has nothing either. So does a trigger or control bag on a picker that draws no such element. So does a header or cell bag on a column of a layout table.
-- A closure that asks for the record, on the heading, record link, table, toolbar and pagination bags. They resolve once, so a record has nothing to hand the closure.
+- A closure that asks for the record, on the heading, table, toolbar and pagination bags. They resolve once, so a record has nothing to hand the closure.
 
 `modalClickThrough()` removes the backdrop, so an `extraModalOverlayAttributes()` bag beside it lands on nothing and does not throw.
 

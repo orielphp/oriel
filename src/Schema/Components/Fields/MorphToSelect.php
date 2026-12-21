@@ -15,6 +15,7 @@ use Oriel\Oriel\Schema\Components\Fields\MorphToSelect\Type;
 use Oriel\Oriel\Schema\Components\Fields\Rules\InQuery;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
+use Oriel\Oriel\Schema\Concerns\CanReceiveExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Support\OptionList;
@@ -42,6 +43,7 @@ use Oriel\Oriel\Schema\Support\OptionSearch;
  */
 final class MorphToSelect extends Component
 {
+    use CanReceiveExtraAttributes;
     use HasColumns;
     use HasLabel;
 
