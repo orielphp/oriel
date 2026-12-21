@@ -1967,6 +1967,19 @@ const shots = [
         viewport: { width: 1280, height: 1100 },
     },
     {
+        file: 'advanced/render-hooks/chrome-phone',
+        path: '/oriel-render-hooks' + query({ hooks: '', as: 'owner@example.com' }),
+        viewport: { width: 390, height: 844 },
+    },
+    {
+        file: 'advanced/render-hooks/chrome-rtl',
+        path: '/oriel-render-hooks' + query({ hooks: '', as: 'owner@example.com' }),
+        viewport: { width: 1280, height: 1100 },
+        steps: async (page) => {
+            await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
+        },
+    },
+    {
         file: 'advanced/saved-views/picker',
         path: '/oriel-users?sort=name&as=owner@example.com',
         anchor: firstTable,

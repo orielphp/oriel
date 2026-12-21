@@ -181,10 +181,10 @@ Eleven hooks draw in the shell around your page and not in the page: the body, t
 
 | Hook | Draws |
 | --- | --- |
-| `PanelsRenderHook::BodyStart` | First in the application, before the sidebar and the content |
-| `PanelsRenderHook::BodyEnd` | Last in the application, after the content |
-| `PanelsRenderHook::LayoutStart` | First in the layout, before the skip link and the sidebar |
-| `PanelsRenderHook::LayoutEnd` | Last in the layout, after the content area |
+| `PanelsRenderHook::BodyStart` | First in the content column, above the top bar |
+| `PanelsRenderHook::BodyEnd` | Last in the content column, below the footer |
+| `PanelsRenderHook::LayoutStart` | In the content column, above the top bar and below `BodyStart` |
+| `PanelsRenderHook::LayoutEnd` | In the content column, below the footer and above `BodyEnd` |
 | `PanelsRenderHook::ContentBefore` | Above the page, outside its width limit |
 | `PanelsRenderHook::ContentStart` | First inside the page's width limit, above the header |
 | `PanelsRenderHook::ContentEnd` | Last inside the page's width limit, below the footer widgets |
@@ -196,6 +196,12 @@ Eleven hooks draw in the shell around your page and not in the page: the body, t
 ![The shell's hook points in the sidebar layout](/images/advanced/render-hooks/chrome-sidebar.png)
 
 ![The same points in the top navigation layout](/images/advanced/render-hooks/chrome-top-navigation.png)
+
+![The same points on a phone](/images/advanced/render-hooks/chrome-phone.png)
+
+![The same points in a right to left page](/images/advanced/render-hooks/chrome-rtl.png)
+
+Filament draws the body and layout points beside the sidebar, in the layout's flex row or behind it, where they narrow the page or cannot be seen. Oriel draws all of them inside the content column, so every point is visible next to the sidebar, in the collapsed rail, in the top navigation layout, on a phone and in a right to left page, and none changes the width or position of your page. The points above and below the page sit in a padded row, with the page's own horizontal padding, and a node in one keeps its natural width.
 
 A simple page draws `BodyStart`, `BodyEnd` and `Footer` too, in Filament's order: the body start, the simple layout start, the card, the footer, the simple layout end and the body end. The shell's content area points do not draw on a simple page.
 
