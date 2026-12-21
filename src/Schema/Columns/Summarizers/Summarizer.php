@@ -10,6 +10,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
+use Oriel\Oriel\Schema\Concerns\HasExtraAttributes;
 
 /**
  * A column summary: one aggregate over the table's filtered record set, rendered in the footer
@@ -33,6 +34,7 @@ class Summarizer
 {
     use Configurable;
     use EvaluatesClosures;
+    use HasExtraAttributes;
 
     protected string|Closure|null $label = null;
 
@@ -68,6 +70,35 @@ class Summarizer
      * and Range do not.
      */
     protected function setUp(): void {}
+
+    /**
+     * On this summarizer's own element, the div that holds its label and value, where v5 binds its
+     * base bag. Raw like the others. It resolves once, so a closure cannot read a record.
+     *
+     * @param  array<string, mixed>|Closure  $attributes
+     */
+    public function extraAttributes(array|Closure $attributes, bool $merge = false): static
+    {
+        return $this->pushExtraAttributes('root', $attributes, $merge);
+    }
+
+    /**
+     * The bag as the entry carries it, or null when the author set none.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function resolvedBag(): ?array
+    {
+        $this->refuseRecordReadingBag('root', 'summarizer');
+
+        return $this->resolvedExtraAttributes('root') ?: null;
+    }
+
+    /** @return array<string, mixed> */
+    protected function evaluationBag(): array
+    {
+        return ['summarizer' => $this];
+    }
 
     public function label(string|Closure $label): static
     {

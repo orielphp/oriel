@@ -167,7 +167,7 @@ trait HasSummaries
                 $formatted = $summarizer->format($raw);
 
                 if ($formatted !== null) {
-                    $cells[] = ['label' => $summarizer->getLabel(), 'value' => $formatted];
+                    $cells[] = ['label' => $summarizer->getLabel(), 'value' => $formatted, 'attributes' => $summarizer->resolvedBag()];
                 }
             }
 
@@ -458,7 +458,7 @@ trait HasSummaries
                 $formatted = $summarizer->format($summarizer->summarizeRecords($records, $column->key));
 
                 if ($formatted !== null) {
-                    $cells[] = ['label' => $summarizer->getLabel(), 'value' => $formatted];
+                    $cells[] = ['label' => $summarizer->getLabel(), 'value' => $formatted, 'attributes' => $summarizer->resolvedBag()];
                 }
             }
 
@@ -476,8 +476,8 @@ trait HasSummaries
      * One unlabelled summarizer emits a bare string; anything richer emits the {label, value} list
      * the renderer stacks.
      *
-     * @param  list<array{label: string|null, value: string}>  $cells
-     * @return string|list<array{label?: string, value: string}>|null
+     * @param  list<array{label: string|null, value: string, attributes: array<string, mixed>|null}>  $cells
+     * @return string|list<array{label?: string, value: string, extraAttributes?: object}>|null
      */
     private function summaryCell(array $cells): string|array|null
     {
@@ -485,14 +485,14 @@ trait HasSummaries
             return null;
         }
 
-        if (count($cells) === 1 && $cells[0]['label'] === null) {
+        if (count($cells) === 1 && $cells[0]['label'] === null && $cells[0]['attributes'] === null) {
             return $cells[0]['value'];
         }
 
         return array_map(
-            static fn (array $cell): array => $cell['label'] === null
-                ? ['value' => $cell['value']]
-                : ['label' => $cell['label'], 'value' => $cell['value']],
+            static fn (array $cell): array => ($cell['label'] === null ? [] : ['label' => $cell['label']])
+                + ['value' => $cell['value']]
+                + ($cell['attributes'] === null ? [] : ['extraAttributes' => (object) $cell['attributes']]),
             $cells,
         );
     }
