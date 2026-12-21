@@ -74,10 +74,10 @@ trait HasContentRegions
      *
      * @param  array<Component>  $components
      */
-    public function hookRegion(TableRegion $region, array $components): void
+    public function hookRegion(string $slot, array $components): void
     {
         if ($components !== []) {
-            $this->region($region, [...$this->slotContents($region->value), ...$components]);
+            $this->region($slot, [...$this->slotContents($slot), ...$components]);
         }
     }
 
@@ -121,14 +121,16 @@ trait HasContentRegions
      *
      * @param  array<Component>  $components
      */
-    private function region(TableRegion $region, array $components): static
+    private function region(TableRegion|string $region, array $components): static
     {
+        $slot = $region instanceof TableRegion ? $region->value : $region;
+
         foreach ($components as $component) {
             if ($component instanceof Action || $component instanceof ActionGroup) {
-                $this->assertNotBulk($component, sprintf('the table\'s %s region', $region->value));
+                $this->assertNotBulk($component, sprintf('the table\'s %s region', $slot), str_starts_with($slot, 'selection-actions-'));
             }
         }
 
-        return $this->slot($region->value, $components);
+        return $this->slot($slot, $components);
     }
 }
