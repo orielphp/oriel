@@ -53,6 +53,23 @@ final class Oriel
     }
 
     /**
+     * Declares sidebar groups: their icon and collapse behaviour, and their order, which beats the
+     * order their items would give. A plain string declares the label's place only.
+     *
+     * @param  list<Navigation\NavigationGroup|string>  $groups
+     */
+    public static function navigationGroups(array $groups): void
+    {
+        Registrations::addNavigationGroups($groups);
+    }
+
+    /** Whether groups collapse unless they say otherwise, true by default as in v5. */
+    public static function collapsibleNavigationGroups(bool|\Closure $condition = true): void
+    {
+        Registrations::setCollapsibleGroups($condition);
+    }
+
+    /**
      * Gives a translation namespace the fallback `oriel` has: a locale with no lines of its own,
      * such as `en_GB`, loads its language's, such as `en`.
      */

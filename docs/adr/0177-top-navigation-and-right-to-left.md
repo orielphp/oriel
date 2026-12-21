@@ -22,7 +22,7 @@ Right to left was blocked by assumption, not by rule 2 of `docs/agents.md`. The 
 ## Divergences from v5
 
 - The 768px breakpoint (decision 2) and the sideways scroll (decision 3).
-- v5 has `extraTopbarAttributes()` on a navigation group and collapsible groups. Oriel has neither (the parity row already refuses collapsible groups).
+- v5 has `extraTopbarAttributes()` on a navigation group and collapsible groups. Oriel has neither `extraTopbarAttributes()` nor, at the time, collapsible groups, which ADR-0181 built for the sidebar.
 - `dir` is read from the `html` element only.
 
 ## Tests

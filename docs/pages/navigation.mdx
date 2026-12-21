@@ -1,6 +1,6 @@
 ---
 title: "Navigation and breadcrumbs"
-description: "Build the sidebar menu from resources and pages: labels, icons, groups, order, count badges, custom items, hidden items, and a breadcrumb trail on every page."
+description: "Build the sidebar menu from resources and pages: labels, icons, groups, order, count badges, declared and collapsible groups, custom items, hidden items, and a breadcrumb trail on every page."
 keywords: ["menu", "sidebar", "badge", "count", "navigation group", "breadcrumbs", "order items"]
 ---
 
@@ -109,7 +109,32 @@ A package adds pages with `Oriel::pages()` from its service provider, whether th
 
 Items are ordered by `$navigationSort`, lowest first, then by label. An item with no sort counts as `-1`. It comes before every item sorted at `0` or above, and after one sorted at `-2`.
 
-Items with no `$navigationGroup` come first, in one list with no heading. The groups follow, each ordered by its first item, then by its label. Groups cannot be collapsed.
+Items with no `$navigationGroup` come first, in one list with no heading. The groups follow, each ordered by its first item, then by its label. To choose the order yourself, declare the groups.
+
+## Declaring groups
+
+`Oriel::navigationGroups()` declares groups by label. A declared group gives the group an icon and a collapse behavior, and its place: declared groups come first, in the order you list them, whatever the sort of their items, and the groups only items name follow. A group that ends up with no items is left out. Items still join a group by its label:
+
+```php app/Providers/AppServiceProvider.php
+use Oriel\Oriel\Navigation\NavigationGroup;
+use Oriel\Oriel\Oriel;
+
+Oriel::navigationGroups([
+    NavigationGroup::make('Shop')->icon('shopping-bag'),
+    NavigationGroup::make('Settings')->icon('settings')->collapsed(),
+    'Help',
+]);
+```
+
+A plain string declares the place of a group and nothing else. `icon()`, `collapsed()` and `collapsible()` take a closure as well as a value, which runs when the navigation is built.
+
+## Collapsing groups
+
+Every group with a label is collapsible. The reader folds it by selecting its heading, which is a button announcing whether the group is expanded, and the shell remembers the choice in the browser's local storage, by group label. A group never toggled by the reader starts as the server says: open, or closed when it declares `collapsed()`. A reader's choice beats the declaration.
+
+You may keep a group open with `collapsible(false)`, which draws no toggle. `collapsed()` implies `collapsible()`, and a later `collapsible(false)` wins. To turn collapsing off for every group, call `Oriel::collapsibleNavigationGroups(false)`. A group that says `collapsible()` itself still collapses.
+
+A closed group stays closed when it holds the current page, as it does in Filament. The icon rail shows every item whatever was folded, and the top navigation draws each labeled group as a menu, so collapsing does not apply there. The ungrouped list has no heading and never collapses.
 
 ## Adding the active icon
 
@@ -335,6 +360,13 @@ On `OrielNavigation`:
 On `Oriel`:
 
 - `static navigationItems(array $items): void` Adds `NavigationItem` objects to the sidebar. A registration made during a request ends with it.
+
+- `static navigationGroups(array $groups): void` Declares `NavigationGroup` objects or labels, in the order to draw them.
+- `static collapsibleNavigationGroups(bool|Closure $condition = true): void` Whether groups collapse unless they say otherwise. `true` by default.
+
+On `NavigationGroup`:
+
+- `make(string|Closure $label)`, `label()`, `icon(string|Closure|null $icon)`, `collapsed(bool|Closure $condition = true)` and `collapsible(bool|Closure|null $condition = true)`.
 
 On `NavigationItem`:
 

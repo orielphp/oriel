@@ -190,6 +190,7 @@ function docSnippetNoComponentReasons(): array
         'advanced/testing.mdx#703c0a040b' => 'no-component:test-assertions',
         'advanced/testing.mdx#4198973e63' => 'no-component:test-assertions',
         'advanced/testing.mdx#9663641931' => 'no-component:test-assertions',
+        'pages/navigation.mdx#5b588b23fc' => 'no-component:deferred-registration',
         'pages/navigation.mdx#8e867eda1d' => 'no-component:deferred-registration',
     ];
 }

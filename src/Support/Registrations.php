@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Support;
 
+use Closure;
 use Illuminate\Container\Container;
+use Oriel\Oriel\Navigation\NavigationGroup;
 use Oriel\Oriel\Navigation\NavigationItem;
 
 /**
@@ -32,6 +34,11 @@ final class Registrations
 
     /** @var list<NavigationItem> */
     private array $navigationItems = [];
+
+    /** @var list<NavigationGroup|string> */
+    private array $navigationGroups = [];
+
+    private bool|Closure $collapsibleGroups = true;
 
     /** @param  list<string>  $classes */
     public static function addResources(array $classes): void
@@ -74,16 +81,41 @@ final class Registrations
         self::current()->navigationItems = [...self::current()->navigationItems, ...$items];
     }
 
+    /** @param  list<NavigationGroup|string>  $groups */
+    public static function addNavigationGroups(array $groups): void
+    {
+        self::current()->navigationGroups = [...self::current()->navigationGroups, ...$groups];
+    }
+
+    public static function setCollapsibleGroups(bool|Closure $condition): void
+    {
+        self::current()->collapsibleGroups = $condition;
+    }
+
     /** @return list<NavigationItem> */
     public static function navigationItems(): array
     {
         return self::current()->navigationItems;
     }
 
+    /** @return list<NavigationGroup|string> */
+    public static function navigationGroups(): array
+    {
+        return self::current()->navigationGroups;
+    }
+
+    public static function collapsibleGroups(): bool
+    {
+        $value = self::current()->collapsibleGroups;
+
+        return (bool) ($value instanceof Closure ? Container::getInstance()->call($value) : $value);
+    }
+
     public static function flush(): void
     {
         $current = self::current();
-        $current->resources = $current->pages = $current->translations = $current->navigationItems = [];
+        $current->resources = $current->pages = $current->translations = $current->navigationItems = $current->navigationGroups = [];
+        $current->collapsibleGroups = true;
     }
 
     private static function current(): self

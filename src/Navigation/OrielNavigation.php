@@ -53,7 +53,7 @@ final class OrielNavigation
     }
 
     /**
-     * @return array{groups: list<array{label?: string, items: list<array<string, mixed>>}>}
+     * @return array{groups: list<array{label?: string, icon?: string, collapsed?: true, collapsible?: false, items: list<array<string, mixed>>}>}
      */
     private static function payload(): array
     {
@@ -93,10 +93,34 @@ final class OrielNavigation
         $ungrouped = $groups[''] ?? null;
         unset($groups['']);
 
+        $declared = [];
+
+        foreach (Registrations::navigationGroups() as $group) {
+            $declared[$group instanceof NavigationGroup ? $group->getLabel() : $group] = $group;
+        }
+
+        // A declared group takes its place first, in the order declared; the rest keep the order their items gave.
+        $labels = [...array_filter(array_keys($declared), static fn (string|int $label): bool => isset($groups[$label])), ...array_diff(array_keys($groups), array_keys($declared))];
+
         return ['groups' => [
             ...($ungrouped === null ? [] : [['items' => $ungrouped]]),
-            ...array_map(static fn (string|int $label, array $items): array => ['label' => (string) $label, 'items' => $items], array_keys($groups), $groups),
+            ...array_map(static function (string|int $label) use ($groups, $declared): array {
+                $group = $declared[$label] ?? null;
+
+                /** @var array{label: string, icon?: string, collapsed?: true, collapsible?: false, items: list<array<string, mixed>>} */
+                return ['label' => (string) $label, ...($group instanceof NavigationGroup ? $group->attributes() : self::undeclared()), 'items' => $groups[$label]];
+            }, $labels),
         ]];
+    }
+
+    /**
+     * What an undeclared group follows: the panel-wide switch.
+     *
+     * @return array{collapsible?: false}
+     */
+    private static function undeclared(): array
+    {
+        return Registrations::collapsibleGroups() ? [] : ['collapsible' => false];
     }
 
     /**

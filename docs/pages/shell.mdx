@@ -271,14 +271,13 @@ const { groups, isActive } = useOrielNavigation();
 </template>
 ```
 
-It returns `groups`, in order with the ungrouped items first. It returns `activeUrl`, the current item's URL or `null`. It also returns `isActive(url)` and `breadcrumbs`, the page's trail or an empty list. It reads the page props, so it works outside the shell. Your layout then mounts `OrielModalHost` and `OrielToaster` itself.
+It returns `groups`, in order with the ungrouped items first. It returns `activeUrl`, the current item's URL or `null`. It also returns `isActive(url)` and `breadcrumbs`, the page's trail or an empty list. An item may carry the server's own answer in `active`. Pass the item and `activeUrl` to `isNavigationItemActive(item, activeUrl)`, also exported from `@orielphp/vue3`, to apply it. A group may carry `icon`, `collapsed` and `collapsible`, which `OrielShell` draws as [collapsible groups](/pages/navigation#collapsing-groups). It reads the page props, so it works outside the shell. Your layout then mounts `OrielModalHost` and `OrielToaster` itself.
 
 ## Limitations
 
 - The sidebar widths are in rem, so they scale with an app whose root font size is not 16px.
 - While focus is in a field, your own window listener for Cmd or Ctrl plus B never hears the chord. In a plain input the browser's own shortcut for it runs.
 - On a phone the sidebar trigger does not name the sheet it opens with `aria-controls`.
-- Groups cannot be collapsed.
 
 ## Reference
 
