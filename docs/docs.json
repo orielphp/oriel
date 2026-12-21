@@ -217,6 +217,7 @@
                     "pages/overview",
                     "pages/regions",
                     "pages/navigation",
+                    "pages/clusters",
                     "pages/shell"
                 ]
             },

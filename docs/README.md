@@ -165,6 +165,7 @@ The documentation site is built with Mintlify from the `.mdx` files listed under
 - [Pages](pages/overview.mdx)
 - [Page regions](pages/regions.mdx)
 - [Navigation and breadcrumbs](pages/navigation.mdx)
+- [Clusters](pages/clusters.mdx)
 - [Application shell](pages/shell.mdx)
 
 ### Customizing

@@ -1,0 +1,96 @@
+---
+title: "Clusters"
+description: "Group related pages and resources under one navigation item and one sub navigation, with the cluster's own slug in their urls and its crumb at the head of every trail."
+keywords: ["cluster", "group pages", "settings area", "sub navigation", "navigation item", "route prefix"]
+---
+
+A cluster groups pages and resources that belong together, such as the screens of a settings area. The sidebar lists the cluster as one item instead of listing each member, and every member draws the same sub navigation of links to its siblings. It is Filament's `Cluster`, and a member names it with the same `$cluster` static.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/pages/clusters/start.png" alt="A labels list page with the cluster's sub navigation in a column beside the table and the cluster's crumb first in the trail" />
+  <img className="hidden dark:block" src="/images/pages/clusters/start-dark.png" alt="A labels list page with the cluster's sub navigation in a column beside the table and the cluster's crumb first in the trail" />
+</Frame>
+
+## Declaring a cluster
+
+You may declare a cluster by extending `Oriel\Oriel\Clusters\Cluster`. It carries the navigation statics of a page, and the sidebar item takes its label, icon, group, sort and badge from them:
+
+```php app/Clusters/Settings.php
+use Oriel\Oriel\Clusters\Cluster;
+
+final class Settings extends Cluster
+{
+    protected static ?string $navigationIcon = 'settings';
+
+    protected static ?string $navigationGroup = 'Admin';
+
+    protected static ?int $navigationSort = 90;
+}
+```
+
+A cluster has no route and needs no registration. Oriel finds it through its members. The label and the breadcrumb default to the class name without "Cluster", so this one reads "Settings".
+
+A member is a page or a resource that names the cluster:
+
+```php app/Pages/ProfilePage.php
+use App\Clusters\Settings;
+use Oriel\Oriel\Page;
+
+final class ProfilePage extends Page
+{
+    protected static ?string $cluster = Settings::class;
+
+    protected static ?int $navigationSort = 1;
+}
+```
+
+A page that declares only `$cluster` is a member. A resource names it the same way, and its pages follow. Members leave the sidebar list. The cluster takes their place as one item.
+
+## What the sidebar shows
+
+The item opens the first member the reader may open, in the order the sub navigation draws them. It is the current item on every member, and on every page beneath a member such as a record's edit page, whichever navigation you draw: the sidebar, the icon rail or the top bar.
+
+The cluster is left out when the reader may open none of its members. A member is open to a reader when it is listed and its `canAccess()` or `viewAny` policy allows it. You may also set `$shouldRegisterNavigation` to `false` on the cluster to hide it.
+
+## The sub navigation
+
+A member page that returns `withHeader()` from `content()` draws the cluster's sub navigation around its content, and so does the list page of a member resource. The links are the members the reader may open, ordered as any sub navigation is: items without a group first, then each group in the order of its first item, items sorted by `$navigationSort`. A member's `$navigationGroup` is its group in the sub navigation. See [sub navigation](/resources/sub-navigation) for groups, badges and the phone dropdown, which a cluster draws the same way.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/pages/clusters/top.png" alt="A page with the cluster's links as a row of tabs above its content, the group label drawn before its tab" />
+  <img className="hidden dark:block" src="/images/pages/clusters/top-dark.png" alt="A page with the cluster's links as a row of tabs above its content, the group label drawn before its tab" />
+</Frame>
+
+You may place it with `getSubNavigationPosition()` on the cluster, which returns `Start` (the default), `End` or `Top`. A page's own `$subNavigationPosition` wins over the cluster's, and so does a resource's. You may turn it off for the whole cluster by returning `false` from the cluster's static `shouldRegisterSubNavigation()`.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/pages/clusters/phone.png" alt="A phone showing the cluster's links as one dropdown named for the open page, above the content" />
+  <img className="hidden dark:block" src="/images/pages/clusters/phone-dark.png" alt="A phone showing the cluster's links as one dropdown named for the open page, above the content" />
+</Frame>
+
+As in Filament, a resource's create page and its record pages (view, edit and related records) draw no cluster sub navigation. A record page keeps its own [record sub navigation](/resources/sub-navigation#record-sub-navigation).
+
+## Urls
+
+A resource in a cluster registers under the cluster's slug, so `ProjectResource` in `Settings` lists at `/settings/projects` when you call `ProjectResource::routes()` with no prefix. Its route names stay `projects.index` and the rest, so every `route()` call and `getUrl()` keeps working. Relation managers and global search follow the prefixed url.
+
+An explicit prefix wins. `ProjectResource::routes('admin/projects')` registers there and ignores the cluster.
+
+A page writes its own uri with `Page::route()`, so Oriel does not prefix it. Build the uri from `Settings::getSlug()` in your route file when you want the same shape.
+
+The slug defaults to the class name without "Cluster", kebab cased. You may set `$slug` to change it.
+
+<Warning>
+  Remembered table state is kept by the request path. A resource that moves into a cluster changes its path, so a reader's remembered filters, sort and search for that table are found no more, once.
+</Warning>
+
+## Breadcrumbs
+
+Every member's trail starts with the cluster's crumb, linked to the cluster's url. It reads the cluster's `$clusterBreadcrumb`, else its `$title`, else the default label. A trail that already starts with that label is left alone, so a page whose own crumb is the cluster's name is not doubled. A nested resource keeps its parent chain after the cluster's crumb.
+
+## Differences from Filament
+
+- A cluster has no route of its own. Its item opens its first member, where Filament redirects from the cluster's page.
+- A resource's route names do not gain the cluster's slug. Only its urls do.
+- A page is not prefixed. You build its uri.
+- Filament's `NavigationBuilder`, which replaces the whole navigation with one callback, is not built. Declare items with [navigation items](/pages/navigation#adding-custom-items) and groups instead.

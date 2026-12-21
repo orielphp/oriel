@@ -33,6 +33,8 @@ Each page is listed with its navigation label and icon. The defaults are "View" 
 
 Oriel leaves out a page the reader may not open. The view page asks the `view` policy, the edit page asks `update`, and a related records page asks the related model's `viewAny`. A page with `$shouldRegisterNavigation = false` is left out too.
 
+A [cluster](/pages/clusters) draws one sub navigation on each of its members, in the same three positions.
+
 ## A page's own sub navigation
 
 Any page that returns `withHeader()` from `content()` can draw a sub navigation. Return the links from the page's `getSubNavigation()` method, as `NavigationItem` and `NavigationGroup` objects, and place them with the static `getSubNavigationPosition()` or the `$subNavigationPosition` property:
