@@ -208,6 +208,87 @@ Oriel sets no font. Components use your Tailwind `font-sans` and `font-mono`, so
 
 Load the font file yourself, with `@font-face`, a `<link>` or a package such as Fontsource.
 
+## Restyling a component
+
+Tokens change what every component looks like. To change the inside of one component, target a hook the renderer puts on the element and write the rule in your stylesheet. Oriel's classes are Tailwind utilities in a cascade layer, and your unlayered rule wins over them without `!important`:
+
+```css resources/css/app.css
+[data-slot="card"] {
+    border-radius: 0.5rem;
+}
+
+[data-slot="table-row"]:hover {
+    background-color: var(--muted);
+}
+```
+
+Each drawn part carries a `data-slot` attribute that names it. These are the ones you reach for most:
+
+| Part | Selector | Drawn on |
+| --- | --- | --- |
+| Table | `[data-slot="table"]` | The `table` element, inside a `table-container` that scrolls sideways |
+| Table row | `[data-slot="table-row"]` | Every row, including the heading row |
+| Table cell | `[data-slot="table-cell"]` | Every body cell |
+| Section | `[data-slot="card"]` | The card a section draws, which every other card shares |
+| Modal | `[data-slot="dialog-content"]` | The window, with `dialog-overlay` for the backdrop and `sheet-content` for a slide-over |
+| Form field | `[data-slot="field"]` | The frame around a field |
+| Field label | `[data-slot="field-label"]` | The label of a field |
+| Badge | `[data-slot="badge"]` | Every badge |
+| Button | `[data-slot="button"]` | Every button |
+| Sidebar | `[data-slot="sidebar"]` | The sidebar, and the phone's slide-over copy of it |
+| Top bar | `[data-slot="shell-header"]` | The bar above the page, which `topNavigation` replaces with `shell-topbar` |
+
+A `data-slot` hook is a part's name, so treat it as the supported way to restyle that part. The renderer's tests and the playground's select by these names, so a rename fails them. The parts that come from shadcn-vue, such as `card`, `button` and `field`, keep the names that library gives them. Everything else on an element is internal and may change in any release: its utility classes, the order and nesting of its children, the `data-oriel-*` attributes and the `oriel-*` classes. Select by `data-slot` and not by a class.
+
+A selector that is too broad restyles every instance on the page. To style one instance, add your own attribute with `extraAttributes()` or one of its sibling setters, then select it. See [extra attributes](/advanced/extra-attributes) for which element each setter reaches.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Archive')
+    ->action('/archive')
+    ->extraAttributes(['class' => 'archive-button']);
+```
+
+A package ships its hook rules in the stylesheet that carries its tokens. See [shipping icons and colors](/advanced/packages#shipping-icons-and-colors).
+
+## Theming one area of your app
+
+Tokens are CSS custom properties, and the components read them at the element. A wrapper that redefines a token themes everything drawn inside it. Wrap the page in an element of your own and give it the class:
+
+```vue resources/js/pages/OrielPage.vue
+<template>
+    <div class="billing">
+        <OrielPage :envelope="envelope" :title="title" :regions="regions" />
+    </div>
+</template>
+```
+
+```css resources/css/app.css
+.billing {
+    --primary: oklch(0.55 0.2 270);
+    --primary-foreground: oklch(0.985 0 0);
+    --card: oklch(0.98 0.01 270);
+}
+```
+
+A color you [define yourself](#defining-your-own-color) works the same way. Redefine `--color-<name>` on the wrapper, with the root declaration still in place, because the renderer checks the root for the token.
+
+This holds because the colors are Tailwind utilities that read `var(--primary)` and its siblings, which `tokens.css` and the colors Oriel adds register with `@theme inline`. If your own theme registers a token with a plain `@theme` block, its value freezes at the root and a wrapper does not reach it.
+
+The scope stops at the wrapper's edge for anything the renderer draws in a portal. Dialogs, slide-overs, popovers, select lists, dropdown menus and tooltips are attached to `body`, so they sit outside your wrapper and keep the root tokens. A toast draws where you mounted `OrielToaster`, so it takes the tokens of that place.
+
+To theme the overlays of an area, put the class on `body` and not on a wrapper. Every overlay is a descendant of `body`, so the tokens reach it. The cost is that the whole page takes the theme, which suits a section of the app that has its own layout:
+
+```vue resources/js/layouts/BillingLayout.vue
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue';
+
+onMounted(() => document.body.classList.add('billing'));
+onBeforeUnmount(() => document.body.classList.remove('billing'));
+</script>
+```
+
 ## Theming an app without shadcn tokens
 
 If your application has no shadcn base, import the fuller stylesheet instead. It brings Tailwind, `tw-animate-css`, shadcn-vue's base styles and a complete light and dark token set, so the components have everything they need. `oriel.css` then adds the Oriel colors:
