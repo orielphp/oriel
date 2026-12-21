@@ -130,7 +130,7 @@ abstract class Component
     /** @return array<string, mixed> */
     protected function evaluationBag(): array
     {
-        return ['layout' => $this];
+        return [];
     }
 
     public function isCollapsible(): bool
