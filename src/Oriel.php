@@ -23,7 +23,7 @@ final class Oriel
      * `oriel.search.resources`. Each must extend `Resource` and register its routes, or reading the
      * list throws. The navigation still applies its own gates to them.
      *
-     * @param  list<class-string<resource>>  $resources
+     * @param  list<class-string<Resources\Resource>>  $resources
      */
     public static function resources(array $resources): void
     {
