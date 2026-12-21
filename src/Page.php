@@ -77,6 +77,7 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use Oriel\Oriel\Support\OrielView;
 use Oriel\Oriel\Support\PanelsRenderHook;
+use Oriel\Oriel\Support\PersistedTableState;
 use Oriel\Oriel\Support\TablesRenderHook;
 use ReflectionMethod;
 use RuntimeException;
@@ -619,6 +620,11 @@ abstract class Page implements HasMiddleware
      */
     private function prepare(array $components, ?string $region, bool $serializes): void
     {
+        // Before the action calls, which carry the request's query: a restored state rides them.
+        if ($serializes && $this->visiting && $this->requestInstance !== null) {
+            PersistedTableState::apply($this->requestInstance, self::scopeTables($components));
+        }
+
         $this->prepareReactiveForms($components);
         $this->prepareActionCalls($components, $region);
         $this->prepareOptionsRoute($components, $region);

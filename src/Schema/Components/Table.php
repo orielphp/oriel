@@ -54,6 +54,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasSelection;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSummaries;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasTabs;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasToolbarActions;
+use Oriel\Oriel\Schema\Components\Table\Concerns\PersistsStateInSession;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ReconcilesSelection;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesRecordPaths;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesSelection;
@@ -140,6 +141,7 @@ final class Table extends Component implements DefersLoading
     use HasSummaries;
     use HasTabs;
     use HasToolbarActions;
+    use PersistsStateInSession;
     use ReconcilesSelection;
     use ResolvesRecordPaths;
     use ResolvesSelection;
@@ -229,6 +231,10 @@ final class Table extends Component implements DefersLoading
     #[\Override]
     protected function resolveProps(): array
     {
+        if ($this->records !== null && $this->sessionPersistedFamilies() !== []) {
+            throw new LogicException(sprintf('The table "%s" asks to persist state in the session, and a records() table never reads state, so there is nothing to remember. Drop the persist call.', $this->id));
+        }
+
         $this->headDeleteBulkActions($this->tableModelLabel());
 
         $this->prepareForSerialization();
@@ -278,6 +284,10 @@ final class Table extends Component implements DefersLoading
 
         if ($queryStringIdentifier !== null) {
             $props['queryStringIdentifier'] = $queryStringIdentifier;
+        }
+
+        if ($this->restoredQuery !== []) {
+            $props['restoredQuery'] = $this->restoredQuery;
         }
 
         // Emitted here so the wire follows v5's DOM order: the strip before the table.

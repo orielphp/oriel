@@ -399,6 +399,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             ->emptyStateActions([])
             ->recordUrl(null)
             ->withoutSavedViews()
+            ->persistInSession(false)
             ->selectable()
             ->maxSelectableRecords(is_int($cap) ? $cap : null)
             ->deselectAllRecordsWhenFiltered(false)

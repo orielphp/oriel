@@ -15,6 +15,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Support\PersistedTableState;
 
 /*
  * The manager's title and model labels are one seam read by every consumer: the table's heading,
@@ -209,4 +210,32 @@ it('keeps the generic records wording where no label is declared', function (): 
     $this->post('/lb-projects/1/tasks/bulk-destroy', ['mode' => 'explicit', 'records' => ['10', '11']])->assertRedirect();
 
     expect(array_column(Notification::flashed(), 'title'))->toBe(['Deleted 2 records']);
+});
+
+class LbRememberingManager extends LbPlainManager
+{
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('title')->sortable()])->persistSortInSession();
+    }
+}
+
+// A manager's table is built in a region fetch, so it restores silently, keyed by the owner's page path, under the manager's own namespace.
+it('remembers a manager table per owner and restores it silently inside the region fetch', function (): void {
+    LbProject::insert([['id' => 2, 'name' => 'Zephyr']]);
+
+    $visit = function (int $owner, string $query) {
+        $request = Request::create("/lb-projects/{$owner}/edit?{$query}", 'GET', server: ['HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'OrielPage']);
+        $request->setLaravelSession(app('session.store'));
+        $table = LbRememberingManager::getTable(LbProject::find($owner));
+        PersistedTableState::apply($request, [$table]);
+
+        return $table->toNode()['props']['restoredQuery'] ?? null;
+    };
+
+    $identifier = LbRememberingManager::getQueryStringIdentifier();
+
+    expect($visit(1, http_build_query([$identifier => ['sort' => '-title']])))->toBeNull()
+        ->and($visit(2, ''))->toBeNull()
+        ->and($visit(1, ''))->toBe(["{$identifier}[sort]" => '-title']);
 });
