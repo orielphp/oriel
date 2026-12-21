@@ -10,6 +10,7 @@ use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Slider;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
@@ -41,6 +42,7 @@ dataset('input bag fields', [
     'select' => [fn () => Select::make('role')->options(['a' => 'A', 'b' => 'B'])],
     'tags input' => [fn () => TagsInput::make('tags')],
     'file upload' => [fn () => FileUpload::make('attachment')->uploadUrl('/uploads')],
+    'rich editor' => [fn () => RichEditor::make('body')],
 ]);
 
 it('carries an input bag and omits it when the author set none', function (Closure $make): void {
@@ -84,6 +86,10 @@ it('passes hostile attributes through raw, the control identity ones included', 
 
     expect(inputProps($make()->extraInputAttributes($hostile))['extraInputAttributes'])->toBe($hostile);
 })->with('input bag fields');
+
+it('runs the belt on the rich editor bag too', function (string $name): void {
+    expect(fn () => RichEditor::make('body')->extraInputAttributes([$name => 'x']))->toThrow(InvalidArgumentException::class);
+})->with(['a b', 'a>b', 'innerHTML', 'onVnodeMounted', '__proto__', 'ref']);
 
 it('refuses a list where a map was meant', function (): void {
     expect(fn () => TextInput::make('title')->extraInputAttributes(['data-flag']))->toThrow(InvalidArgumentException::class, 'non-empty string');

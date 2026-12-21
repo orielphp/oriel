@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\RichContent\FileAttachmentId;
 use Oriel\Oriel\RichContent\RichContentRenderer;
 use Oriel\Oriel\RichContent\TextColor;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasFileAttachments;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithToolbarButtons;
 
@@ -35,6 +36,7 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithToolbarButtons;
  */
 final class RichEditor extends TextField
 {
+    use HasExtraInputAttributes;
     use HasFileAttachments;
     use InteractsWithToolbarButtons;
 

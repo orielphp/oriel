@@ -25,7 +25,7 @@ Each setter names a different element, so one component can carry several bags. 
 | `extraModalWindowAttributes()` | the modal card | any action that opens a modal |
 | `extraModalOverlayAttributes()` | the modal backdrop | any action that opens a modal |
 | `extraFieldWrapperAttributes()` | the frame around a field | every field type, and `FusedGroup` for its frame |
-| `extraInputAttributes()` | the control inside the field | text input, textarea, checkbox, color picker, native date, date and time and time pickers, radio, checkbox list, toggle buttons, select, tags input, file upload, and the text input, checkbox and select columns |
+| `extraInputAttributes()` | the control inside the field | text input, textarea, checkbox, color picker, native date, date and time and time pickers, radio, checkbox list, toggle buttons, select, tags input, file upload, rich editor, and the text input, checkbox and select columns |
 | `extraTriggerAttributes()` | the button that opens a calendar | the date and the date and time pickers, when not native |
 | `extraEntryWrapperAttributes()` | the frame around an entry | every entry type |
 | `extraImgAttributes()` | each image | `ImageColumn` and `ImageEntry` |
@@ -88,6 +88,7 @@ ActionGroup::make([
 - A checkbox and a radio option draw a button with `role="checkbox"` or `role="radio"`.
 - A select draws its listbox trigger, or its search input when it is searchable.
 - A radio group, checkbox list and toggle buttons draw one control per option, and the one bag goes on every option.
+- A rich editor has no input element. Its bag lands on the container that holds the editing surface, below the toolbar, which is the element Filament binds. It does not reach the editable text itself, so the surface keeps its own role, label and classes. A changed bag updates the container without rebuilding the editor.
 
 A date, date and time or time picker that is not native draws a calendar button or separate unit fields. It has no single input, so it throws on `extraInputAttributes()`. Use `extraTriggerAttributes()` for the calendar button:
 
