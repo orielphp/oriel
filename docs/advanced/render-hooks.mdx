@@ -105,6 +105,28 @@ A table hook fills one of the table's [regions](/tables/regions) on every table 
 | `TablesRenderHook::ContentAfter` | The region below the records |
 | `TablesRenderHook::ToolbarStart` | The start of the toolbar |
 | `TablesRenderHook::ToolbarEnd` | The end of the toolbar |
+| `TablesRenderHook::HeaderBefore` | Above the table's heading, description and header actions |
+| `TablesRenderHook::HeaderAfter` | Below the header, above the toolbar |
+| `TablesRenderHook::ToolbarBefore` | Above the toolbar row, outside it |
+| `TablesRenderHook::ToolbarAfter` | Below the toolbar row, outside it |
+| `TablesRenderHook::ToolbarSearchBefore` | Before the search box |
+| `TablesRenderHook::ToolbarSearchAfter` | After the search box |
+| `TablesRenderHook::ToolbarReorderTriggerBefore` | Before the reorder toggle |
+| `TablesRenderHook::ToolbarReorderTriggerAfter` | After the reorder toggle |
+| `TablesRenderHook::ToolbarGroupingSelectorBefore` | Before the grouping selector |
+| `TablesRenderHook::ToolbarGroupingSelectorAfter` | After the grouping selector |
+| `TablesRenderHook::ToolbarColumnManagerTriggerBefore` | Before the column manager trigger |
+| `TablesRenderHook::ToolbarColumnManagerTriggerAfter` | After the column manager trigger |
+| `TablesRenderHook::SelectionIndicatorActionsBefore` | Before the buttons of the selection indicator |
+| `TablesRenderHook::SelectionIndicatorActionsAfter` | After the buttons of the selection indicator |
+
+![Every table control hook, drawn as a badge beside the control it names](/images/advanced/render-hooks/table-controls.png)
+
+The control hooks draw where Filament draws them, which is not always beside a control that is present. The reorder and grouping hooks draw whenever the toolbar draws, even on a table with no reordering or grouping. The search hooks draw when the table has a search box, a filters trigger or a column manager, and the column manager hooks when it has a filters trigger or a column manager. The selection indicator hooks draw with the indicator, which needs a selection.
+
+![The two selection indicator hooks around the indicator's buttons](/images/advanced/render-hooks/table-selection.png)
+
+The selection indicator takes a plain action. A [bulk action](/tables/actions/bulk) in `SelectionIndicatorActionsBefore` or `SelectionIndicatorActionsAfter` throws, as it does in the toolbar regions, and the message says to put it in `toolbarActions()`.
 
 A table has no class of its own, so a table hook's scope is the page that draws the table or that page's resource. The closure receives the table, so it may place nodes on one table and skip another:
 
@@ -131,6 +153,28 @@ class AppServiceProvider extends ServiceProvider
 
 A hooked node survives a table's sort, search and page change, and a reload of the [region](/pages/regions) the table sits in, as the nodes you write do.
 
+## Sub navigation hooks
+
+A [record page's sub navigation](/resources/sub-navigation) has ten hook points, filled on the slots of its node. The point of its position, `Start`, `Top` or `End`, draws beside the list of links and outside the navigation landmark, and the other two positions' points draw nothing. The sidebar points draw inside the navigation, around the list, for a list at the start or the end. The phone menu points draw below the `lg` breakpoint only.
+
+| Hook | Draws |
+| --- | --- |
+| `PanelsRenderHook::PageSubNavigationStartBefore` and `PageSubNavigationStartAfter` | Above and below the list when the sub navigation is at the start |
+| `PanelsRenderHook::PageSubNavigationTopBefore` and `PageSubNavigationTopAfter` | Above and below the row of tabs when it is at the top |
+| `PanelsRenderHook::PageSubNavigationEndBefore` and `PageSubNavigationEndAfter` | Above and below the list when it is at the end |
+| `PanelsRenderHook::PageSubNavigationSidebarBefore` and `PageSubNavigationSidebarAfter` | Inside the navigation, above and below the list, at the start or the end |
+| `PanelsRenderHook::PageSubNavigationMobileMenuBefore` and `PageSubNavigationMobileMenuAfter` | Above the page on a phone |
+
+![A start sub navigation with a hook at every point](/images/advanced/render-hooks/sub-navigation-start.png)
+
+The closure receives `$record`. A table, a region or a form returned from one of these hooks throws, because a strip of links takes small nodes and not a page body. Filament draws the phone menu hooks in its own phone menu. Oriel draws them as a copy of the sub navigation's slots, above the page.
+
+## Tab hooks
+
+A table that has [list tabs](/resources/listing) draws two hook points inside the strip. `PanelsRenderHook::ResourceTabsStart` and `ResourcePagesListRecordsTabsStart` draw before the first tab, and the matching `End` cases draw after the last one. The resource hooks come first, then the list page's own. The list page's pair draws only on a resource's list page, and the resource pair draws on a relation manager's tabs too. A table without tabs draws neither.
+
+![A tab strip with a hook at each end](/images/advanced/render-hooks/tabs.png)
+
 ## Relation manager hooks
 
 `PanelsRenderHook::ResourceRelationManagerBefore` and `ResourceRelationManagerAfter` draw around the table of a relation manager, on any page that draws the table you get from the manager's `getTable()`. Scope the hook to the manager class with `scopes`, to a page or to a resource, or test `$relationManager` in the closure. The closure receives `$relationManager`, the manager's class name, and `$table`:
@@ -156,7 +200,7 @@ Call `OrielView::flushRenderHooks()` after a test that registers a hook, so the 
 
 ## What a hook cannot do
 
-Oriel draws the shell, the sidebar, the top bar, the user menu and the global search in the renderer, and a hook has no place in them. Nothing adds a script, a style or a tag to the document head, because that is markup. Nor can a hook replace a table's header cells or its filter indicators. A hook only adds nodes.
+Oriel draws the shell, the sidebar, the top bar, the user menu and the global search in the renderer, and a hook has no place in them yet. Nothing adds a script, a style or a tag to the document head, because that is markup. Nor can a hook replace a table's header cells or its filter indicators. A hook only adds nodes.
 
 ## Method reference
 

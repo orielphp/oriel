@@ -1921,6 +1921,42 @@ const shots = [
         target: (page) => page.locator('[data-region="toolbar-start"]'),
     },
     {
+        file: 'advanced/render-hooks/table-controls',
+        path: '/oriel-render-hooks',
+        target: (page) => page.locator('[data-slot="card-content"]').first(),
+    },
+    {
+        file: 'advanced/render-hooks/table-selection',
+        path: '/oriel-render-hooks',
+        anchor: firstTable,
+        target: (page) => page.locator('[data-slot="table-selection"]'),
+        steps: async (page) => {
+            await page.locator('[data-slot="table-select-row"]').first().click();
+            await page.locator('[data-slot="table-selection"]').waitFor();
+        },
+    },
+    {
+        file: 'advanced/render-hooks/sub-navigation-top',
+        path: '/blog/posts/1' + query({ hooks: '', as: 'owner@example.com' }),
+        target: (page) => page.locator('[data-slot="sub-navigation-aside"]'),
+    },
+    {
+        file: 'advanced/render-hooks/sub-navigation-start',
+        path: '/blog/posts/1' + query({ hooks: '', subnav: 'start', as: 'owner@example.com' }),
+        target: (page) => page.locator('[data-slot="sub-navigation"]'),
+    },
+    {
+        file: 'advanced/render-hooks/sub-navigation-phone',
+        path: '/blog/posts/1' + query({ hooks: '', subnav: 'start', as: 'owner@example.com' }),
+        viewport: { width: 412, height: 900 },
+        target: (page) => [page.locator('[data-region="mobile"]'), page.locator('[data-slot="sub-navigation-aside"]')],
+    },
+    {
+        file: 'advanced/render-hooks/tabs',
+        path: '/hr/expenses' + query({ hooks: '', as: 'owner@example.com' }),
+        target: (page) => page.locator('[data-slot="table-tabs"]'),
+    },
+    {
         file: 'advanced/saved-views/picker',
         path: '/oriel-users?sort=name&as=owner@example.com',
         anchor: firstTable,
