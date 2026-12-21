@@ -663,6 +663,11 @@ abstract class Resource
         return (string) preg_replace_callback('/(^|\s)(\p{Ll})/u', static fn (array $match): string => $match[1].mb_strtoupper($match[2]), $label);
     }
 
+    public static function getNavigationUrl(): ?string
+    {
+        return static::getUrl('index');
+    }
+
     #[\Override]
     public static function getNavigationLabel(): string
     {

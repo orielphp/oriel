@@ -42,6 +42,17 @@ final class Oriel
     }
 
     /**
+     * Adds custom entries to the sidebar beside the ones Resources and Pages declare: an external
+     * link, a page outside Oriel, a second entry for a page. Each is placed by its group and sort.
+     *
+     * @param  list<Navigation\NavigationItem>  $items
+     */
+    public static function navigationItems(array $items): void
+    {
+        Registrations::addNavigationItems($items);
+    }
+
+    /**
      * Gives a translation namespace the fallback `oriel` has: a locale with no lines of its own,
      * such as `en_GB`, loads its language's, such as `en`.
      */

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Navigation\Concerns;
 
+use Oriel\Oriel\Navigation\NavigationItem;
+use Oriel\Oriel\Navigation\OrielNavigation;
+
 /**
  * v5's navigation statics on a Resource or a Page, read by `OrielNavigation`. The icon is a name
  * in the renderer's icon registry and the group a plain string, where v5 also takes enums.
@@ -13,6 +16,9 @@ trait HasNavigation
     protected static ?string $navigationLabel = null;
 
     protected static ?string $navigationIcon = null;
+
+    /** Drawn instead of the icon while the item is active, v5's static. */
+    protected static ?string $activeNavigationIcon = null;
 
     protected static ?string $navigationGroup = null;
 
@@ -32,6 +38,11 @@ trait HasNavigation
         return static::$navigationIcon;
     }
 
+    public static function getActiveNavigationIcon(): ?string
+    {
+        return static::$activeNavigationIcon;
+    }
+
     public static function getNavigationGroup(): ?string
     {
         return static::$navigationGroup;
@@ -40,6 +51,33 @@ trait HasNavigation
     public static function getNavigationSort(): ?int
     {
         return static::$navigationSort;
+    }
+
+    /** Where the item opens: the routed url of a page, overridden by a resource for its list. */
+    public static function getNavigationUrl(): ?string
+    {
+        return OrielNavigation::urlFor(static::class);
+    }
+
+    /**
+     * The sidebar entries this class contributes, v5's method. The default is the one item the
+     * statics describe; override it to list several, or to give an item `isActiveWhen()`. The
+     * `shouldRegisterNavigation()` and access gates still apply to the class as a whole.
+     *
+     * @return list<NavigationItem>
+     */
+    public static function getNavigationItems(): array
+    {
+        return [
+            NavigationItem::make(static::getNavigationLabel())
+                ->url(static::getNavigationUrl())
+                ->icon(static::getNavigationIcon())
+                ->activeIcon(static::getActiveNavigationIcon())
+                ->group(static::getNavigationGroup())
+                ->sort(static::getNavigationSort())
+                ->badge(static::getNavigationBadge(...), static::getNavigationBadgeColor(...))
+                ->badgeTooltip(static::getNavigationBadgeTooltip(...)),
+        ];
     }
 
     public static function shouldRegisterNavigation(): bool

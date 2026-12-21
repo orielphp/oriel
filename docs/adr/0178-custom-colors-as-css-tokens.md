@@ -20,7 +20,7 @@ Every component that takes a color accepted six names, and the renderer fell bac
 
 - CSS tokens where v5 registers a shade array in PHP. Oriel has no generated shades and no `Color::hex()` expansion.
 - The surface, foreground and optional text tokens are three values where v5 derives a ramp.
-- Three places stay closed sets that PHP validates and throws on: `getNavigationBadgeColor()` (`OrielNavigation::BADGE_COLORS`), a notification `status()` and a callout `status()`. The renderer draws a custom color on a navigation badge if the wire carried one, but core refuses it first. Widening it is a change in core `src/`.
+- Three places stay closed sets that PHP validates and throws on: `getNavigationBadgeColor()` (`NavigationItem::BADGE_COLORS`), a notification `status()` and a callout `status()`. The renderer draws a custom color on a navigation badge if the wire carried one, but core refuses it first. Widening it is a change in core `src/`.
 
 ## Tests
 

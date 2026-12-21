@@ -167,7 +167,9 @@ A registered resource joins the sidebar and [global search](/advanced/global-sea
 
 A registered page joins the sidebar beside the routed pages, with or without a navigation static, and whether the application scans or lists its pages. Its `Page::route()` must bind a `GET` route with no required parameter, or building the navigation throws. A page that declares a navigation static and is routed appears without registering, because Oriel scans the route table. See [navigation](/pages/navigation).
 
-Call both methods from `boot()`. A registration made while a request runs ends with that request.
+A package adds entries that belong to no resource or page, such as a link to its own documentation, with `Oriel::navigationItems()`. See [adding custom items](/pages/navigation#adding-custom-items).
+
+Call these methods from `boot()`. A registration made while a request runs ends with that request.
 
 The component cache stores only what the scans found. Registrations merge in when Oriel reads, so a cache written before or after your package registered, or cleared, never drops or doubles a resource. See [deploying](/advanced/deploying#caching-components).
 

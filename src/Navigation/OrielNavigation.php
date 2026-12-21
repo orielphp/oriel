@@ -28,12 +28,6 @@ use ReflectionProperty;
  */
 final class OrielNavigation
 {
-    /** v5's six named badge colours. */
-    public const array BADGE_COLORS = ['danger', 'gray', 'info', 'primary', 'success', 'warning'];
-
-    /** A color the application defines as CSS tokens (ADR-0178), which the renderer draws by this name shape. */
-    private const string CUSTOM_COLOR_PATTERN = '/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/';
-
     /** @var array<class-string<Page>, string>|null */
     private static ?array $routed = null;
 
@@ -63,23 +57,27 @@ final class OrielNavigation
      */
     private static function payload(): array
     {
-        $entries = [];
+        $items = [];
 
         foreach (self::resources() as $resource) {
-            $entries[] = [$resource, $resource::getUrl('index')];
+            array_push($items, ...$resource::getNavigationItems());
         }
 
-        foreach (self::pages() as $page => $url) {
+        foreach (array_keys(self::pages()) as $page) {
             if ($page::shouldRegisterNavigation() && $page::canAccess()) {
-                $entries[] = [$page, $url];
+                array_push($items, ...$page::getNavigationItems());
             }
         }
 
-        $entries = array_map(static fn (array $entry): array => [
-            'group' => $entry[0]::getNavigationGroup(),
-            'sort' => $entry[0]::getNavigationSort() ?? -1,
-            'item' => self::item(...$entry),
-        ], $entries);
+        array_push($items, ...Registrations::navigationItems());
+
+        $entries = [];
+
+        foreach ($items as $item) {
+            if (($wire = $item->toArray()) !== null) {
+                $entries[] = ['group' => $item->groupName(), 'sort' => $item->sortOrder(), 'item' => $wire];
+            }
+        }
 
         // The group label last, so groups whose first items tie are ordered by it; within a group
         // it is the same for every item.
@@ -99,48 +97,6 @@ final class OrielNavigation
             ...($ungrouped === null ? [] : [['items' => $ungrouped]]),
             ...array_map(static fn (string|int $label, array $items): array => ['label' => (string) $label, 'items' => $items], array_keys($groups), $groups),
         ]];
-    }
-
-    /**
-     * @param  class-string<resource>|class-string<Page>  $class
-     * @return array{label: string, url: string, icon?: string, badge?: array{value: string, color?: string, tooltip?: string}}
-     */
-    private static function item(string $class, string $url): array
-    {
-        $item = ['label' => $class::getNavigationLabel(), 'url' => $url];
-
-        if (($icon = $class::getNavigationIcon()) !== null) {
-            $item['icon'] = $icon;
-        }
-
-        $badge = $class::getNavigationBadge();
-
-        if (blank($badge)) {
-            return $item;
-        }
-
-        $item['badge'] = ['value' => $badge];
-        $color = $class::getNavigationBadgeColor();
-
-        if ($color !== null && ! in_array($color, self::BADGE_COLORS, true) && preg_match(self::CUSTOM_COLOR_PATTERN, $color) !== 1) {
-            throw new InvalidArgumentException(sprintf(
-                '%s::getNavigationBadgeColor() returned "%s". A navigation badge takes one of "%s", a color name the application defines as CSS tokens (matching %s), or null for a neutral badge.',
-                $class,
-                $color,
-                implode('", "', self::BADGE_COLORS),
-                trim(self::CUSTOM_COLOR_PATTERN, '/'),
-            ));
-        }
-
-        if ($color !== null) {
-            $item['badge']['color'] = $color;
-        }
-
-        if (filled($tooltip = $class::getNavigationBadgeTooltip())) {
-            $item['badge']['tooltip'] = $tooltip;
-        }
-
-        return $item;
     }
 
     /**

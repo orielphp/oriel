@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Support;
 
 use Illuminate\Container\Container;
+use Oriel\Oriel\Navigation\NavigationItem;
 
 /**
  * What a package registers from its service provider: resources and pages for the navigation and
@@ -28,6 +29,9 @@ final class Registrations
 
     /** @var list<string> */
     private array $translations = [];
+
+    /** @var list<NavigationItem> */
+    private array $navigationItems = [];
 
     /** @param  list<string>  $classes */
     public static function addResources(array $classes): void
@@ -64,10 +68,22 @@ final class Registrations
         return self::current()->translations;
     }
 
+    /** @param  list<NavigationItem>  $items */
+    public static function addNavigationItems(array $items): void
+    {
+        self::current()->navigationItems = [...self::current()->navigationItems, ...$items];
+    }
+
+    /** @return list<NavigationItem> */
+    public static function navigationItems(): array
+    {
+        return self::current()->navigationItems;
+    }
+
     public static function flush(): void
     {
         $current = self::current();
-        $current->resources = $current->pages = $current->translations = [];
+        $current->resources = $current->pages = $current->translations = $current->navigationItems = [];
     }
 
     private static function current(): self

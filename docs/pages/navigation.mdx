@@ -1,6 +1,6 @@
 ---
 title: "Navigation and breadcrumbs"
-description: "Build the sidebar menu from resources and pages: labels, icons, groups, order, count badges, hidden items, and a breadcrumb trail on every page."
+description: "Build the sidebar menu from resources and pages: labels, icons, groups, order, count badges, custom items, hidden items, and a breadcrumb trail on every page."
 keywords: ["menu", "sidebar", "badge", "count", "navigation group", "breadcrumbs", "order items"]
 ---
 
@@ -110,6 +110,76 @@ A package adds pages with `Oriel::pages()` from its service provider, whether th
 Items are ordered by `$navigationSort`, lowest first, then by label. An item with no sort counts as `-1`. It comes before every item sorted at `0` or above, and after one sorted at `-2`.
 
 Items with no `$navigationGroup` come first, in one list with no heading. The groups follow, each ordered by its first item, then by its label. Groups cannot be collapsed.
+
+## Adding the active icon
+
+You may draw a different icon while an item is the current one by setting `$activeNavigationIcon`, or overriding `getActiveNavigationIcon()`. It names an icon in the registry like `$navigationIcon`, and the sidebar and the top bar both draw it:
+
+```php app/Pages/ReportsPage.php
+use Oriel\Oriel\Page;
+
+final class ReportsPage extends Page
+{
+    protected static ?string $navigationIcon = 'chart-bar';
+
+    protected static ?string $activeNavigationIcon = 'chart-pie';
+
+    protected function content(): array
+    {
+        return [];
+    }
+}
+```
+
+## Building items yourself
+
+A resource or page lists the one item its statics describe. You may override `getNavigationItems()` to list several, or to build an item with more control. It returns `NavigationItem` objects, and the class's gates still apply to all of them:
+
+```php app/Pages/BillingPage.php
+use Oriel\Oriel\Navigation\NavigationItem;
+use Oriel\Oriel\Page;
+
+final class BillingPage extends Page
+{
+    /** @return list<NavigationItem> */
+    public static function getNavigationItems(): array
+    {
+        return [
+            NavigationItem::make('Invoices')->url(static::getNavigationUrl())->group('Money')->sort(1),
+            NavigationItem::make('Refunds')->url('/billing/refunds')->group('Money')->sort(2)
+                ->isActiveWhen(fn (): bool => request()->is('billing/refunds*')),
+        ];
+    }
+
+    protected function content(): array
+    {
+        return [];
+    }
+}
+```
+
+Every setter takes a closure as well as a value, and a closure runs when the navigation is built: once per full page visit. `visible()` and `hidden()` show or hide the item, and an item with no url is left out. `badge()`, `badgeTooltip()`, `icon()`, `activeIcon()`, `group()` and `sort()` do what the statics do.
+
+An item is current when its url is the longest prefix of the page's path. `isActiveWhen()` replaces that rule for the item that declares it: it is current exactly when its closure returns `true`, and it never takes part in the prefix match. The closure runs when the navigation is built, so a partial reload, which keeps the earlier navigation, does not rerun it.
+
+## Adding custom items
+
+`Oriel::navigationItems()` adds items that no resource or page owns: a link to another site, a page outside Oriel, or one entry of your own beside the rest. Call it from a service provider's `boot()`. A package does the same from its own:
+
+```php app/Providers/AppServiceProvider.php
+use Oriel\Oriel\Navigation\NavigationItem;
+use Oriel\Oriel\Oriel;
+
+Oriel::navigationItems([
+    NavigationItem::make('Status')
+        ->url('https://status.example.com', shouldOpenInNewTab: true)
+        ->icon('activity')
+        ->group('Help')
+        ->sort(99),
+]);
+```
+
+A custom item is ordered by its group and sort with the others. An item that opens in a new tab is a plain link with `rel="noopener"`, so give it an absolute url.
 
 ## Adding a badge
 
@@ -237,6 +307,9 @@ On `Resource` and `Page`:
 - `protected static ?string $navigationGroup` The group's label. `getNavigationGroup(): ?string` returns it.
 - `protected static ?int $navigationSort` Lower first. `getNavigationSort(): ?int` returns it.
 - `protected static bool $shouldRegisterNavigation` `true` by default. `shouldRegisterNavigation(): bool` returns it.
+- `protected static ?string $activeNavigationIcon` An icon registry name, drawn while the item is current. `getActiveNavigationIcon(): ?string` returns it.
+- `getNavigationItems(): array` The `NavigationItem` objects this class lists. One item from the statics by default.
+- `getNavigationUrl(): ?string` Where the default item opens: a resource's list, a page's route.
 - `getNavigationBadge(): ?string` The badge's text. `null` by default, and `null` or a blank string sends none.
 - `getNavigationBadgeColor(): ?string` One of `danger`, `gray`, `info`, `primary`, `success` and `warning`, a color name you define, or `null` for a neutral badge.
 - `protected static ?string $navigationBadgeTooltip` The badge's tooltip, plain text. `getNavigationBadgeTooltip(): ?string` returns it, and `null` or a blank string sends none.
@@ -258,3 +331,11 @@ On `OrielNavigation`:
 
 - `static share(): array` The shared prop, to spread into your middleware's `share()`.
 - `static flush(): void` Forgets the pages the route scan found, for tests that register routes at runtime.
+
+On `Oriel`:
+
+- `static navigationItems(array $items): void` Adds `NavigationItem` objects to the sidebar. A registration made during a request ends with it.
+
+On `NavigationItem`:
+
+- `make(string|Closure $label)`, `label()`, `url(string|Closure|null $url, bool|Closure $shouldOpenInNewTab = false)`, `openUrlInNewTab()`, `icon()`, `activeIcon()`, `group()`, `sort()`, `badge($value, $color = null)`, `badgeTooltip()`, `visible()`, `hidden()` and `isActiveWhen(?Closure)`.
