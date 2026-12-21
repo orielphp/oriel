@@ -276,9 +276,32 @@ A color you [define yourself](#defining-your-own-color) works the same way. Rede
 
 This holds because the colors are Tailwind utilities that read `var(--primary)` and its siblings, which `tokens.css` and the colors Oriel adds register with `@theme inline`. If your own theme registers a token with a plain `@theme` block, its value freezes at the root and a wrapper does not reach it.
 
-The scope stops at the wrapper's edge for anything the renderer draws in a portal. Dialogs, slide-overs, popovers, select lists, dropdown menus and tooltips are attached to `body`, so they sit outside your wrapper and keep the root tokens. A toast draws where you mounted `OrielToaster`, so it takes the tokens of that place.
+The scope stops at the wrapper's edge for anything the renderer draws in a portal. Dialogs, slide-overs, popovers, select lists, dropdown menus and tooltips are attached to `body` by default, so they sit outside your wrapper and keep the root tokens. A toast draws where you mounted `OrielToaster`, so it takes the tokens of that place.
 
-To theme the overlays of an area, put the class on `body` and not on a wrapper. Every overlay is a descendant of `body`, so the tokens reach it. The cost is that the whole page takes the theme, which suits a section of the app that has its own layout:
+Tell Oriel where to draw them with `teleportTo`. Put an empty element inside your wrapper and name it when you install Oriel:
+
+```blade resources/views/app.blade.php
+<div class="billing">
+    <x-inertia::app />
+    <div id="oriel-overlays"></div>
+</div>
+```
+
+```ts resources/js/app.ts
+import { createOriel } from '@orielphp/vue3';
+
+createInertiaApp({
+    withApp(app) {
+        app.use(createOriel({ teleportTo: '#oriel-overlays' }));
+    },
+});
+```
+
+Every overlay now draws inside the wrapper and takes its tokens. The option takes a selector or an element. The target has to exist when an overlay opens, so keep it in the page and not in a component that mounts later. If you wrap Oriel in your own reka-ui `ConfigProvider` with a `teleport-to`, the shell keeps that target when you set no option.
+
+The wrapper becomes the containing block for the overlays, so two things on it change how they draw. A `transform`, `filter` or `will-change` on the wrapper or any element between it and the overlay turns it into the containing block for fixed positioning, so a dialog centers inside the wrapper and not the viewport. A stacking context, such as `isolation: isolate`, `z-index` on a positioned wrapper or `opacity` below one, caps the overlays at the wrapper's level, so a sibling element above the wrapper in the page covers them. Keep both off the wrapper, or put the target on a plainer element that still sits under the class.
+
+Without the option, put the class on `body` and not on a wrapper. Every overlay is a descendant of `body`, so the tokens reach it. The cost is that the whole page takes the theme, which suits a section of the app that has its own layout:
 
 ```vue resources/js/layouts/BillingLayout.vue
 <script setup lang="ts">
