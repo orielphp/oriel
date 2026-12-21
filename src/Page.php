@@ -37,7 +37,10 @@ use Oriel\Oriel\Http\Precognition;
 use Oriel\Oriel\Http\PreloadFamilies;
 use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
 use Oriel\Oriel\Navigation\Concerns\HasNavigation;
+use Oriel\Oriel\Navigation\NavigationGroup;
+use Oriel\Oriel\Navigation\NavigationItem;
 use Oriel\Oriel\Navigation\OrielNavigation;
+use Oriel\Oriel\Pages\Enums\SubNavigationPosition;
 use Oriel\Oriel\Pages\ReactivePayload;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Routing\PageRoutes;
@@ -3171,6 +3174,73 @@ abstract class Page implements HasMiddleware
         }
 
         return OrielNavigation::urlFor(static::class);
+    }
+
+    /** Where this page draws its sub navigation, v5's `$subNavigationPosition`. */
+    protected static ?SubNavigationPosition $subNavigationPosition = null;
+
+    public static function getSubNavigationPosition(): SubNavigationPosition
+    {
+        return static::$subNavigationPosition ?? SubNavigationPosition::Start;
+    }
+
+    /**
+     * v5's `getSubNavigation()`: the items, or groups holding items, drawn beside this page's
+     * content. None by default, so the page draws no sub navigation.
+     *
+     * @return list<NavigationItem|NavigationGroup>
+     */
+    public function getSubNavigation(): array
+    {
+        return [];
+    }
+
+    /**
+     * The sub navigation's wire items: sorted, those without a group first, then each group in the
+     * order of its first item, the current page's own url marked active as `isActiveWhen()` did not
+     * say otherwise.
+     *
+     * @internal
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function subNavigationItems(): array
+    {
+        $rows = [];
+
+        foreach ($this->getSubNavigation() as $member) {
+            $group = $member instanceof NavigationGroup ? $member->getLabel() : null;
+
+            foreach ($member instanceof NavigationGroup ? $member->itemList() : [$member] as $item) {
+                if ($item->parentName() !== null) {
+                    throw new InvalidArgumentException(sprintf('The sub navigation item "%s" names a parent item. A sub navigation does not nest items: drop parentItem() or move the item to the sidebar.', $item->toArray()['label'] ?? $item->parentName()));
+                }
+
+                $wire = $item->toArray();
+
+                if ($wire === null) {
+                    continue;
+                }
+
+                $wire['active'] ??= trim((string) parse_url($wire['url'], PHP_URL_PATH), '/') === trim(request()->path(), '/');
+
+                if ($wire['active'] === false) {
+                    unset($wire['active']);
+                }
+
+                $rows[] = ['group' => $group ?? $item->groupName(), 'sort' => $item->sortOrder(), 'item' => $wire];
+            }
+        }
+
+        usort($rows, static fn (array $a, array $b): int => $a['sort'] <=> $b['sort']);
+
+        $ordered = ['' => []];
+
+        foreach ($rows as $row) {
+            $ordered[$row['group'] ?? ''][] = $row['item'] + ($row['group'] === null ? [] : ['group' => $row['group']]);
+        }
+
+        return array_merge(...array_values($ordered));
     }
 
     /**

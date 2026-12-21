@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Pages\Concerns;
 
 use Illuminate\Http\Request;
+use InvalidArgumentException;
+use Oriel\Oriel\Pages\Enums\SubNavigationPosition;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Actions;
 use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\SubNavigation;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
@@ -147,7 +151,62 @@ trait InteractsWithHeader
      */
     protected function withSubNavigation(array $content): array
     {
-        return $content;
+        $items = $this->subNavigationItems();
+
+        return $items === [] ? $content : [$this->subNavigationNode($items, static::getSubNavigationPosition(), $content)];
+    }
+
+    /**
+     * The sub navigation around the content, its hook slots filled.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @param  array<Component>  $content
+     */
+    protected function subNavigationNode(array $items, SubNavigationPosition $position, array $content): SubNavigation
+    {
+        $node = SubNavigation::make($items, $position)->schema($content);
+
+        foreach ($this->subNavigationHooks($position) as $slot => $hook) {
+            $nodes = array_values(array_filter($this->hooked($hook), static fn (Component $hooked): bool => $hooked->isVisible()));
+
+            foreach ($nodes as $hooked) {
+                if ($hooked instanceof Table || $hooked instanceof Region || $hooked instanceof Form) {
+                    throw new InvalidArgumentException(sprintf('A %s cannot go in the sub navigation\'s %s slot: it is a strip of links, and a table, a region or a form is a page body. Put it in the page\'s content.', $hooked::class, $slot));
+                }
+            }
+
+            if ($nodes !== []) {
+                $node->slot($slot, $nodes);
+            }
+        }
+
+        return $node;
+    }
+
+    /**
+     * v5's ten sub navigation points, by the slot of the node each fills: the position's own two
+     * outside the list, the two around the list (not for the top bar), and the two of the phone menu.
+     *
+     * @return array<string, PanelsRenderHook>
+     */
+    private function subNavigationHooks(SubNavigationPosition $position): array
+    {
+        [$before, $after] = match ($position) {
+            SubNavigationPosition::Start => [PanelsRenderHook::PageSubNavigationStartBefore, PanelsRenderHook::PageSubNavigationStartAfter],
+            SubNavigationPosition::Top => [PanelsRenderHook::PageSubNavigationTopBefore, PanelsRenderHook::PageSubNavigationTopAfter],
+            SubNavigationPosition::End => [PanelsRenderHook::PageSubNavigationEndBefore, PanelsRenderHook::PageSubNavigationEndAfter],
+        };
+
+        return [
+            'before' => $before,
+            'after' => $after,
+            ...($position === SubNavigationPosition::Top ? [] : [
+                'sidebar-before' => PanelsRenderHook::PageSubNavigationSidebarBefore,
+                'sidebar-after' => PanelsRenderHook::PageSubNavigationSidebarAfter,
+            ]),
+            'mobile-before' => PanelsRenderHook::PageSubNavigationMobileMenuBefore,
+            'mobile-after' => PanelsRenderHook::PageSubNavigationMobileMenuAfter,
+        ];
     }
 
     /** @param  array<Action|ActionGroup>  $actions */

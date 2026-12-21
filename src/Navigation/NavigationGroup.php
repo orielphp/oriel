@@ -21,6 +21,9 @@ final class NavigationGroup
 
     private bool|Closure|null $collapsible = null;
 
+    /** @var list<NavigationItem> */
+    private array $items = [];
+
     private function __construct(private string|Closure $label) {}
 
     public static function make(string|Closure $label): self
@@ -57,6 +60,29 @@ final class NavigationGroup
         $this->collapsible = $condition;
 
         return $this;
+    }
+
+    /**
+     * The items a sub navigation draws under this group (v5's `NavigationGroup::items()`). The
+     * sidebar ignores them: its items name a group with `NavigationItem::group()`.
+     *
+     * @param  list<NavigationItem>  $items
+     */
+    public function items(array $items): self
+    {
+        $this->items = $items;
+
+        return $this;
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<NavigationItem>
+     */
+    public function itemList(): array
+    {
+        return $this->items;
     }
 
     /** @internal */

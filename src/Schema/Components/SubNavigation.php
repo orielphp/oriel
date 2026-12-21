@@ -18,7 +18,7 @@ final class SubNavigation extends Component
     use ResolvesChrome;
 
     /**
-     * @param  list<array{label: string, url: string, icon?: string, active?: true}>  $items
+     * @param  list<array<string, mixed>>  $items  each `{label, url, icon?, active?, group?, badge?}`
      */
     #[\Override]
     public static function make(array $items = [], SubNavigationPosition $position = SubNavigationPosition::Start): static
