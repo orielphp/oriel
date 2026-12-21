@@ -328,9 +328,90 @@ public function share(Request $request): array
 
 Every Inertia visit refreshes a shared prop, so marking notifications as read updates the badge with no polling. The cost is one indexed count per request. If that matters at your traffic, cache the count or make it an [optional prop](https://inertiajs.com/partial-reloads) that only the layout requests.
 
+## Receiving notifications in real time
+
+The bell polls every 30 seconds. When your application has Laravel Echo, the shell can update at once instead. Oriel opens no socket, adds no JavaScript dependency and registers no channel. The broadcaster, its credentials, the channel authorization and Echo itself are yours, as they are in any Laravel application.
+
+<Warning>
+  This feature is tested against a fake Echo object only. It has not been run against a real websocket server. Follow the [live check](#checking-it-against-a-real-server) once in your own application.
+</Warning>
+
+### What you set up yourself
+
+1. Install a broadcaster such as Reverb or Pusher, and Laravel Echo 2.x with its client library. Laravel's `install:broadcasting` command does both. Echo 2.x is required because the shell removes only its own listeners with `stopListening()` and a callback.
+2. Authorize the reader's private channel in `routes/channels.php`. The channel is named after the user model's class and key, so for `App\Models\User` it is `App.Models.User.` followed by the id.
+3. Run a queue worker. Laravel queues broadcast events by default.
+4. Create Echo before your Inertia app mounts and keep it on `window.Echo`, or pass it to the shell as a prop.
+
+```php
+use Illuminate\Support\Facades\Broadcast;
+
+Broadcast::channel('App.Models.User.{id}', fn ($user, $id) => (int) $user->id === (int) $id);
+```
+
+```js
+import Echo from 'laravel-echo';
+import Pusher from 'pusher-js';
+
+window.Pusher = Pusher;
+window.Echo = new Echo({ broadcaster: 'reverb', key: import.meta.env.VITE_REVERB_APP_KEY });
+```
+
+The shell reads `window.Echo` once, when the channel first arrives. If your Echo is created later, pass it with the `echo` prop instead:
+
+```vue
+<OrielShell :echo="echo">
+  <slot />
+</OrielShell>
+```
+
+### Sending
+
+`broadcast()` shows a toast in the recipient's open shell. It stores nothing and flashes nothing, so a reader who is offline never sees it.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Notifications\Notification;
+
+$recipient = User::query()->findOrFail($id);
+
+Notification::make()->title('Order shipped')->success()->broadcast($recipient);
+```
+
+`sendToDatabase()` takes Filament's `isEventDispatched` argument. The row is stored as before, and each recipient's open shell reloads its bell, so the unread count and the list change at once.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Notifications\Notification;
+
+$recipient = User::query()->findOrFail($id);
+
+Notification::make()->title('Order shipped')->sendToDatabase($recipient, isEventDispatched: true);
+```
+
+Both accept one recipient, an array or a collection. The broadcast toast carries exactly the array a flashed toast does, with the notification's `id` kept, so a repeat of `Notification::make('order')` updates its toast in place. The same limits apply as for a toast: two actions at most, and no `markAsRead()` or `markAsUnread()`. The database event carries no data. The shell fetches the rows itself, through the reader's own session.
+
+Both go to the channel Laravel uses for notifications: the user model's class name with dots and its key. Define `receivesBroadcastNotificationsOn()` on the model to use another name. The shell is told the name, so it listens on the same channel.
+
+### What the shell does
+
+The shell reads the channel from the `orielBroadcast` shared prop, which your middleware shares through `DatabaseNotifications::share()` or `Broadcasting::share()`. The prop is absent while `BROADCAST_CONNECTION` is `null` or `log`, and null for a guest. With no channel, no Echo, or an Echo that is not Laravel's, nothing happens and nothing is logged.
+
+A shell that draws no bell still shows broadcast toasts. A layout that draws its own chrome calls `useOrielBroadcast()` from `@orielphp/vue3` once, with the same `echo` and `channel` options.
+
+The shell stops listening when it unmounts, when the reader signs out and when the channel changes. It never leaves the channel, because your application may listen on it too. Polling stays on as a fallback, since a socket that drops does not replay what it missed.
+
+### Checking it against a real server
+
+1. Start your broadcaster and a queue worker, and sign in as a user in one browser tab.
+2. In the browser console, run `window.Echo.connector.pusher.connection.state` and confirm it is `connected`.
+3. In `php artisan tinker`, send `Notification::make()->title('Live')->broadcast(User::find(1))` and confirm the toast appears.
+4. Send a stored one with `isEventDispatched: true` and confirm the bell's count changes without a reload.
+5. If nothing arrives, check the channel authorization request to `/broadcasting/auth` in the network panel first. A 403 there means the rule in `routes/channels.php` refused the reader.
+
 ## Limits of database notifications
 
-- There is no `sendToBroadcast()`. Use Laravel's own broadcast channel if you need pushed notifications.
+- Oriel does not create Laravel Echo, a broadcaster or the channel authorization. [Receiving notifications in real time](#receiving-notifications-in-real-time) lists what you set up yourself.
 - A stored action navigates, closes, or marks its notification as read or unread. It cannot post, confirm or open a modal, and only the shell's panel draws it.
 - The reader does not poll. It shows what was there when the page rendered, and refreshes when the reader navigates or reloads.
 
@@ -338,7 +419,8 @@ Every Inertia visit refreshes a shared prop, so marking notifications as read up
 
 ### Storing
 
-- `sendToDatabase(Model|Authenticatable|Collection|array $recipients)` Stores the notification in Laravel's `notifications` table for each recipient.
+- `sendToDatabase(Model|Authenticatable|Collection|array $recipients, bool $isEventDispatched = false)` Stores the notification in Laravel's `notifications` table for each recipient. With `$isEventDispatched`, each recipient's open shell also reloads its bell.
+- `broadcast(Model|Authenticatable|Collection|array $recipients)` Sends the notification to each recipient's open shell as a toast, and stores nothing.
 - `Notification::storedFor(Model|Authenticatable $notifiable)` The recipient's stored Oriel notifications, as a query.
 - `downloads(array $downloads)` Attaches `label` and `url` pairs, which are stored in the payload.
 
@@ -346,6 +428,7 @@ Every Inertia visit refreshes a shared prop, so marking notifications as read up
 
 - `DatabaseNotifications::share(?string $polling = '30s')` The shared prop that fills the bell. Pass `null` to poll never.
 - `DatabaseNotifications::routes(string $prefix = 'oriel/notifications')` Registers the panel's five writes and the action post route.
+- `Broadcasting::share()` The shared prop that names the signed in reader's private channel. `DatabaseNotifications::share()` already includes it.
 
 Every other builder method is on [the notifications overview](/notifications/overview#method-reference).
 

@@ -10,7 +10,7 @@ The recorded release posture (`adr/README.md`, *Release posture (2026-07-26)*) s
 
 So the 1.0 gap is exactly the `missing` plus `partial` rows, and before this page existed **57 of those 62 carried no size anywhere**. Five did, and three of the five were findable only by also reading the pool of filed-but-unbuilt items inside `adr/README.md`. Every election since the fifth has re-derived a slice of this by hand, one bundle at a time, and thrown the derivation away.
 
-_11 gap rows: 1 missing, 10 partial._
+_12 gap rows: 1 missing, 11 partial._
 
 This page is a PLAN, which is what separates it from [the short version](parity-summary.md). That page is a VIEW of what is true today and says so; this one carries bins, sizes and a proposed order, none of which belong in a mirror. Both are guarded, and against different things: `tests/ParitySummaryTest.php` checks the summary's COUNTS, and `tests/GapToOneTest.php` checks this page's SET.
 
@@ -410,6 +410,12 @@ The feature cell is verbatim from [the inventory](filament-parity.md), which is 
 **Residues.** The members that keep each `partial` row partial.
 
 - ~~**Closure utility injection (reflection param resolution)**: `$record` shipped 2026-09-26; six names remain (`$state`, `$rawState`, `$model`, `$context`, `$component`, `$parentRepeaterItemIndex`), S. `$livewire` stays its own `rejected` row.~~ **CLOSED 2026-09-26 (ADR-0107): all six shipped, and `$livewire` stays its own `rejected` row.**
+
+### Notifications
+
+| Row | Bin | Size | Tier | What the size rests on |
+| --- | --- | --- | --- | --- |
+| Real-time / broadcast (websockets) | REFUSE-CANDIDATE | XS | TAIL | **ENTERED 2026-12-21 (ADR-0035 amendment), the feature built and the row `partial` on its residue.** `broadcast()`, `isEventDispatched`, the shared channel prop and the shell's Echo listener are built and proven against a fake Echo. What keeps the row is v5's panel creating Echo from its own config and dispatching `EchoLoaded`, which the application owns here by the SDUI boundary, so the row is `partial` by design, as `dehydrated()` is. Size XS is the real server check that nobody has run yet |
 
 ## Anchors: the falsifiers
 
