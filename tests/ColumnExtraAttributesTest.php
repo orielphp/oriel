@@ -13,7 +13,8 @@ use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 // A column's own header cell and body cell take the raw attribute bag. It rides the column
-// definition, so a closure resolves once when the table serializes and cannot read a record.
+// definition, so a closure resolves once when the table serializes. A closure that asks for a record
+// rides each row's cell instead: see RecordAttributeBagsTest.
 
 function columnBagProps(TextColumn $column): array
 {
@@ -94,8 +95,8 @@ it('refuses a list where a map was meant, on both bags', function (): void {
         ->and(fn () => TextColumn::make('name')->extraCellAttributes(['data-flag']))->toThrow(InvalidArgumentException::class, 'non-empty string');
 });
 
-it('refuses a bag closure that asks for the record, which a column bag cannot read', function (): void {
-    $column = TextColumn::make('name')->extraCellAttributes(fn (array $record): array => ['data-id' => $record['id']]);
+it('refuses a heading bag closure that asks for the record, which is one cell for every row', function (): void {
+    $column = TextColumn::make('name')->extraHeaderAttributes(fn (array $record): array => ['data-id' => $record['id']]);
 
     expect(fn () => columnBagProps($column))->toThrow(InvalidArgumentException::class, 'cannot read a record');
 });
@@ -145,12 +146,6 @@ it('passes hostile attributes through raw on the editable control', function (Cl
 
     expect(editableBagProps($make()->extraInputAttributes($hostile))['extraInputAttributes'])->toBe($hostile);
 })->with('editable input bag columns');
-
-it('refuses an input bag closure that asks for the record', function (): void {
-    $column = TextInputColumn::make('estimate')->updateStateUsing('/cell')->extraInputAttributes(fn (array $record): array => ['data-id' => $record['id']]);
-
-    expect(fn () => editableBagProps($column))->toThrow(InvalidArgumentException::class, 'cannot read a record');
-});
 
 it('has no input bag on the columns v5 gives none', function (): void {
     foreach ([ToggleColumn::class, TextColumn::class, ImageColumn::class] as $class) {

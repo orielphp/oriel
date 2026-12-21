@@ -104,8 +104,18 @@ Per slice: the core test written red against a missing setter and green after, t
 
 ## Consequences
 
-Twelve of v5's eighteen setters are built and six are refused, so the row stays `partial` on the base setter's remainder and the rich editor and per-record arms, all named and sized above. The security audit lists each new landing point, the extra attributes page names what each setter reaches and what it refuses, and the gap map's cell is rewritten whole.
+Twelve of v5's eighteen setters are built and six are refused, so the row stays `partial` on the base setter's remainder and the rich editor and per-record arms, all named and sized above. (Corrected 2026-12-21: eleven of them are whole, and the amendment below records which remainders were built.) The security audit lists each new landing point, the extra attributes page names what each setter reaches and what it refuses, and the gap map's cell is rewritten whole.
 
 ## Amended by ADR-0145 (2026-10-19)
 
 The record anchor's `href` recorded at :88 as the author's own value is now refused: an `href` key in `extraRecordLinkAttributes()` throws, and the address is `recordUrl()`.
+
+## Amendment (2026-12-21): the count corrected, and three arms built
+
+**The "twelve built" count was one too high.** The inventory above counts the base `extraAttributes()` among the twelve built setters, and the same table says it is built on an action and an action group only. Eleven setters were whole and the twelfth was partial, so the honest count is eleven whole, one partial (the base setter), six refused, and none unaccounted for. The base setter's remainder is still the largest filed item.
+
+**A bag Oriel accepted and dropped.** `BulkAction` extends `Action`, so it accepted `extraAttributes()` and serialized it, and `OrielBulkAction.vue` neither declared nor bound it. The renderer test was written red, and the bag is now bound last on both buttons, the plain one and the confirming one's trigger. The menu form of a bulk action already drew it. No other class that inherits the bag through `Component` has a public setter and a drawing site that drops it: the three declaring classes (`Action`, `ActionGroup`, `Table`) are all drawn, and Oriel has no `BulkActionGroup` class, so there is no second class to check.
+
+**The rich editor's input bag.** `RichEditor` uses the same concern as the other thirteen field types, so it takes the same belt. v5 binds the bag on the editor's main container, which holds the editing surface, and not on the editable text. The renderer's counterpart is the div Tiptap mounts into. Vue owns that div, so the bag needs no `editorProps` and a changed bag updates without rebuilding the editor. The scout's first design put it on the contenteditable through `editorProps.attributes`, which would have been a different element from v5's and would have needed an explicit class merge.
+
+**The per-record arm of the cell, input and image bags.** A closure that asks for `$record` or `$state` now resolves once per row and rides that row's cell value, as `tooltip` and `url` already do, so no reserved name was added. A slot with such a closure carries no bag on the column definition, and every layer of the slot, static ones included, folds per row in declaration order. A slot with no such closure is unchanged, so a table that never asks pays nothing. The renderer reads the cell's own bag and falls back to the column's. The same belt runs on every row's result. The heading bag stays one cell for every row and still refuses a record closure. The record link arm stays filed: it needs a seventh reserved row key.

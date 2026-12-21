@@ -619,8 +619,8 @@ abstract class Column
     }
 
     /**
-     * On the column's body cell. Raw like the header bag. A closure resolves once when the table
-     * serializes and cannot read a record, where v5 evaluates it per row.
+     * On the column's body cell. Raw like the header bag. A closure that asks for the record or the
+     * state resolves once per row, as v5 evaluates it; any other resolves once.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -746,6 +746,12 @@ abstract class Column
         $column += $this->responsiveProps();
 
         foreach (['header' => 'extraHeaderAttributes', 'cell' => 'extraCellAttributes', 'input' => 'extraInputAttributes'] as $slot => $prop) {
+            // The body cell and the control resolve per row when a closure reads the record, and
+            // ride that row's cell value; the heading is one cell for every row.
+            if ($slot !== 'header' && $this->extraAttributesReadRecord($slot)) {
+                continue;
+            }
+
             $this->refuseRecordReadingBag($slot, $slot);
 
             $attributes = $this->resolvedExtraAttributes($slot);

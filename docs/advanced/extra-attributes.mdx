@@ -139,6 +139,22 @@ Table::make('people')
     ->records([['_key' => '1', 'name' => 'Ada', 'avatar' => '/ada.png']]);
 ```
 
+A column's `extraCellAttributes()`, an editable column's `extraInputAttributes()` and an `extraImgAttributes()` bag may read the record. A closure that asks for `$record` or `$state` runs once for each row, and its result rides that row's cell. The column then carries no bag of its own, so a table that never asks pays nothing:
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Columns\TextInputColumn;
+
+TextColumn::make('name')
+    ->extraCellAttributes(fn (array $record): array => ['data-project' => (string) $record['id']]);
+
+TextInputColumn::make('estimate')
+    ->updateStateUsing('/projects/{key}/estimate')
+    ->extraInputAttributes(fn (mixed $state): array => ['data-estimate' => (string) $state]);
+```
+
+Every layer of the bag runs for the row, in the order you declared them, and a later key wins. A row whose closure returns nothing draws no bag. An image entry takes the same closure, with the infolist's record. Every row's result goes through the same name checks as a plain bag, so a closure that returns a bad name throws when the table serializes. Never compute a name from data a reader controls.
+
 The table's own `extraAttributes()` lands on its outer element, `extraToolbarAttributes()` on the toolbar row and `extraPaginationAttributes()` on the pagination bar. They let you tell one table apart from another on the same page:
 
 ```php
@@ -157,7 +173,7 @@ Table::make('crew')
     ->query(User::query());
 ```
 
-Table bags resolve once when the table serializes, so a closure cannot read a record. A closure that asks for `$record` throws an `InvalidArgumentException`. A table of layout columns draws no heading row and no table cell, so its columns throw on the header and cell bags. A table with no `recordUrl()` draws no record anchor, so an `extraRecordLinkAttributes()` bag on it lands on nothing. An `href` key in that bag throws, because the anchor's address is `recordUrl()`. It throws at the call for an array, and when the table serializes for a closure's result. A table with `paginated(false)` draws no pagination bar, so `extraPaginationAttributes()` throws there.
+The table's own bags, the record link bag and a column's heading bag resolve once when the table serializes, so a closure cannot read a record. A closure that asks for `$record` throws an `InvalidArgumentException` there. A table of layout columns draws no heading row and no table cell, so its columns throw on the header and cell bags. A table with no `recordUrl()` draws no record anchor, so an `extraRecordLinkAttributes()` bag on it lands on nothing. An `href` key in that bag throws, because the anchor's address is `recordUrl()`. It throws at the call for an array, and when the table serializes for a closure's result. A table with `paginated(false)` draws no pagination bar, so `extraPaginationAttributes()` throws there.
 
 ## Replacing and merging
 
@@ -210,7 +226,7 @@ These shapes throw an `InvalidArgumentException` when you build the schema or wh
 
 - A name that cannot be an attribute. `extraAttributes(['data-flag'])` is a list, so its key is the integer `0`. Write `['data-flag' => true]`. A name with whitespace, a control character or one of `" ' > / =` throws. So does a key Vue reads as a prop and not an attribute: `ref`, `ref_for`, `ref_key`, `key`, `innerHTML`, `textContent`, `outerHTML`, `className`, `modelValue` and anything starting with `onVnode` or `__`.
 - A bag with nothing to land on. Examples are a pagination bag on a table with `paginated(false)` and a modal bag on an action that opens no modal. A trigger bag on an action group that `dropdown(false)` flattens into its parent has nothing either. So does a trigger or control bag on a picker that draws no such element. So does a header or cell bag on a column of a layout table.
-- A closure that asks for the record, on the column, input, image, record link, table, toolbar and pagination bags.
+- A closure that asks for the record, on the heading, record link, table, toolbar and pagination bags. They resolve once, so a record has nothing to hand the closure.
 
 `modalClickThrough()` removes the backdrop, so an `extraModalOverlayAttributes()` bag beside it lands on nothing and does not throw.
 

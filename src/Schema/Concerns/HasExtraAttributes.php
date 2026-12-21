@@ -35,6 +35,9 @@ trait HasExtraAttributes
     /** @var array<string, list<array<string, mixed>|Closure>> */
     private array $extraAttributeBags = [];
 
+    /** @var array<string, bool> */
+    private array $recordReadingSlots = [];
+
     /**
      * The default replaces everything set before it, and `merge: true` appends a layer whose keys
      * win over the layers beneath, as in v5.
@@ -43,6 +46,8 @@ trait HasExtraAttributes
      */
     protected function pushExtraAttributes(string $slot, array|Closure $attributes, bool $merge): static
     {
+        unset($this->recordReadingSlots[$slot]);
+
         if (is_array($attributes)) {
             self::assertAttributeNames($attributes);
         }
@@ -72,14 +77,15 @@ trait HasExtraAttributes
      * The slot's bag, layers folded in declaration order. Empty when the author set none, which
      * keeps the prop off the wire.
      *
+     * @param  array<string, mixed>  $injections  what a per-record resolution hands its closures
      * @return array<string, mixed>
      */
-    protected function resolvedExtraAttributes(string $slot): array
+    protected function resolvedExtraAttributes(string $slot, array $injections = []): array
     {
         $bag = [];
 
         foreach ($this->extraAttributeBags[$slot] ?? [] as $layer) {
-            $resolved = $this->evaluate($layer, $this->evaluationBag());
+            $resolved = $this->evaluate($layer, [...$this->evaluationBag(), ...$injections]);
 
             if (! is_array($resolved)) {
                 throw new InvalidArgumentException(sprintf(
@@ -94,6 +100,19 @@ trait HasExtraAttributes
         }
 
         return $bag;
+    }
+
+    /**
+     * Whether a closure in this slot asks for the record or the state, so the bag has to resolve
+     * once per row. A slot that does rides each row's cell and carries nothing at the column.
+     */
+    protected function extraAttributesReadRecord(string $slot): bool
+    {
+        return $this->recordReadingSlots[$slot] ??= array_any(
+            $this->extraAttributeBags[$slot] ?? [],
+            static fn (mixed $layer): bool => $layer instanceof Closure
+                && (ClosureDemand::of($layer)->recordParameter() ?? ClosureDemand::of($layer)->stateParameter()) !== null,
+        );
     }
 
     /**

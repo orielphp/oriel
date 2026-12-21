@@ -60,6 +60,32 @@ trait SerializesDisplayValue
             }
         }
 
+        return $decoration + $this->recordAttributeDecoration($value, $record);
+    }
+
+    /**
+     * The cell, input and image bags whose closures ask for the record or the state. Each
+     * resolves here, per row, and rides that row's cell value; a bag no closure reads stays on the
+     * column definition and costs this row nothing.
+     *
+     * @return array<string, object>
+     */
+    private function recordAttributeDecoration(mixed $value, mixed $record): array
+    {
+        $decoration = [];
+
+        foreach (['cell' => 'extraCellAttributes', 'input' => 'extraInputAttributes', 'img' => 'extraImgAttributes'] as $slot => $prop) {
+            if (! $this->extraAttributesReadRecord($slot)) {
+                continue;
+            }
+
+            $bag = $this->resolvedExtraAttributes($slot, [...$this->displayInjections($value, $record), 'rawState' => $value]);
+
+            if ($bag !== []) {
+                $decoration[$prop] = (object) $bag;
+            }
+        }
+
         return $decoration;
     }
 }

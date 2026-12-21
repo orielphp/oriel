@@ -62,7 +62,7 @@ trait HasImageDisplay
 
     /**
      * On each <img> the cell or entry draws. A raw bag, so the names reach the image verbatim,
-     * `src` and `alt` included.
+     * `src` and `alt` included. A closure that asks for the record or the state resolves per row.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -330,9 +330,8 @@ trait HasImageDisplay
 
         $props += $this->imageSizeProps();
 
-        $this->refuseRecordReadingBag('img', 'image');
-
-        $attributes = $this->resolvedExtraAttributes('img');
+        // A closure that reads the record resolves per row and rides each row's cell value.
+        $attributes = $this->extraAttributesReadRecord('img') ? [] : $this->resolvedExtraAttributes('img');
 
         if ($attributes !== []) {
             $props['extraImgAttributes'] = (object) $attributes;
