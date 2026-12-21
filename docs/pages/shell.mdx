@@ -89,6 +89,12 @@ Set `dir="rtl"` on the `html` element and the shell mirrors itself. The sidebar 
 
 The shell reads `dir` on the `html` element only. A `dir` on another element, or `direction` set in CSS, does not move the sidebar.
 
+Your page content mirrors with the shell. Fields, tables, forms, modals, wizards and toasts all use logical sides, so a label sits at the start of its field, a table's row actions end the row, and a slide-over opens from the end edge. Arrows that point along the reading direction, such as the pager, the breadcrumb separator and the calendar's month buttons, flip. Menus, selects and popovers open from the start of their trigger, and the arrow keys in a toolbar follow the reading direction. Toasts follow it too, so the default end alignment puts them on the left. A toaster set to `left` or `right` stays on that physical side.
+
+Some things stay left to right on purpose. Charts keep their axes, because a time axis reads left to right in every script. Number inputs, dates in a native input and code blocks keep their own direction, and so do the image editor's move and rotate buttons, which act on the picture and not on the page.
+
+An Oriel page drawn without the shell follows the same attribute, since every Oriel tree gives its menus and popovers the page's direction itself.
+
 ## Keeping the sidebar's state
 
 When a reader collapses or expands the sidebar, the shell stores the choice in a cookie named `sidebar_state` for seven days, at the root path. Without `default-open`, the shell reads that cookie in the browser when your app loads, which is all a client rendered app needs.
