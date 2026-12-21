@@ -3222,7 +3222,10 @@ abstract class Page implements HasMiddleware
                     continue;
                 }
 
-                $wire['active'] ??= trim((string) parse_url($wire['url'], PHP_URL_PATH), '/') === trim(request()->path(), '/');
+                // A sub navigation draws one icon and opens in place, so those two keys are no use to it.
+                unset($wire['activeIcon'], $wire['external']);
+
+                $wire['active'] ??= str_starts_with($wire['url'], '/') && trim((string) parse_url($wire['url'], PHP_URL_PATH), '/') === trim(request()->path(), '/');
 
                 if ($wire['active'] === false) {
                     unset($wire['active']);

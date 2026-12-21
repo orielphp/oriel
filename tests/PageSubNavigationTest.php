@@ -91,6 +91,12 @@ it('draws the declared items in a sub navigation node, the current url marked ac
     ])->and($node['props'])->not->toHaveKey('position');
 });
 
+it('leaves out the keys a sub navigation has no use for', function (): void {
+    PsnPage::$members = [NavigationItem::make('Docs')->url('https://example.com')->openUrlInNewTab()->icon('book')->activeIcon('book-open')];
+
+    expect(psnNode()['props']['items'])->toBe([['label' => 'Docs', 'url' => 'https://example.com', 'icon' => 'book']]);
+});
+
 it('puts the ungrouped items first, then each group in the order of its first item, items sorted', function (): void {
     PsnPage::$members = [
         NavigationItem::make('Security')->url('/s')->group('Account')->sort(2),
