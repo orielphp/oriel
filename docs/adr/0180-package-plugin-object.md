@@ -29,3 +29,15 @@ Renderer: `tests/plugin.test.ts` with the fixture `tests/acme-plugin.ts` (one co
 ## Doubts
 
 - `OrielModalHost` itself has no mounted test for the installed registry, only the node renderer path and the code.
+
+## Amendment (2026-12-10): the core gaps are built
+
+`Oriel\Oriel\Oriel` is the one entry point a package calls from `boot()`, named for v5's `Panel::resources()` and `pages()` (checked against the v5 panel configuration documentation): `resources(array)`, `pages(array)`, `translations(string)` and `flush()` for tests. The registrations live in `Support\Registrations`, which follows `OrielView`: a singleton collects boot-time registrations and every lifecycle works on a scoped clone, bound in `OrielServiceProvider`.
+
+1. **Resources.** `SearchRegistry::resources()` keeps its scan, cache or explicit list memo and merges the registered list at read time, validated like the explicit list (the message names `Oriel::resources()`) and de-duplicated. The navigation still applies `shouldRegisterNavigation`, nesting and `viewAny`, and throws for a registered resource with no index route as it does for the explicit list.
+2. **The cache.** Read time merge. The file keeps only what the scans found, so a cache written before or after the registration, or cleared, never drops or doubles a registered resource. Write time inclusion was refused because the file would go stale the moment a package registered something it did not hold.
+3. **Pages.** The registered list merges after the explicit list or the declared-navigation scan, and each page needs a GET route with no required parameter, as an explicit entry does. A registered page lists even without a navigation static.
+4. **Translations.** `LanguageFallbackLoader` consults `Registrations::translations()` beside the `oriel` namespace. Nothing else changes for a package that does not opt in.
+5. **Tests.** `tests/PackageRegistrationsTest.php` (twelve cases, eleven red with the merge removed) and `tests/PackageEndToEndTest.php` (a fixture provider under `tests/Fixtures/Package` registering a resource with routes, a page, a hook, a `configureUsing()` default and a namespace, all five red with the registrations removed).
+
+Still not possible for a package: changing which directory the application's own `oriel.search.path` scan reads.

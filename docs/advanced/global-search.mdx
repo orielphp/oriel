@@ -105,6 +105,8 @@ return [
 
 Oriel validates every entry when it reads the list. A class that does not exist, or is not an Oriel resource, throws an exception naming it.
 
+A package registers its resources from a service provider instead, so the application edits no config. `Oriel::resources()` merges with the scan and with the list, drops a duplicate and validates each class the same way. See [building a package](/advanced/packages#reaching-the-navigation-and-search).
+
 ## Registering the endpoint
 
 Oriel does not register the search route. Call `OrielSearch::routes()` from a routes file, inside the middleware group that should guard it:

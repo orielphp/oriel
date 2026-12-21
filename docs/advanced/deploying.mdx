@@ -26,7 +26,7 @@ The command deletes the file, and Oriel scans again on the next request. Laravel
 
 The `cache_path` key in `config/oriel.php` moves the file's directory, for a host whose `bootstrap/cache` is read only. See the [configuration reference](/advanced/configuration#reference).
 
-Oriel reads explicit `search.resources` and `navigation.pages` lists from the config, which `config:cache` already caches. The component cache replaces only the scans.
+Oriel reads explicit `search.resources` and `navigation.pages` lists from the config, which `config:cache` already caches. The component cache replaces only the scans. A package's `Oriel::resources()` and `Oriel::pages()` registrations merge in when Oriel reads, so a cache written before or after a package registered neither drops nor doubles them.
 
 ## Scheduling the upload prune
 

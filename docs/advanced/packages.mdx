@@ -66,14 +66,16 @@ List `@orielphp/vue3` and `vue` as peer dependencies and never bundle them. A se
 
 ## Writing the service provider
 
-The service provider is where the PHP half meets the application. It merges your config, loads your translations, sets defaults for your own node types and registers render hooks:
+The service provider is where the PHP half meets the application. It merges your config, loads your translations, registers your resources and pages, sets defaults for your own node types and registers render hooks:
 
 ```php src/InvoicesServiceProvider.php
 namespace Acme\Invoices;
 
+use Acme\Invoices\Pages\InvoiceSummaryPage;
 use Acme\Invoices\Resources\InvoiceResource;
 use Acme\Invoices\Schema\StatCard;
 use Illuminate\Support\ServiceProvider;
+use Oriel\Oriel\Oriel;
 use Oriel\Oriel\Schema\Components\Callout;
 use Oriel\Oriel\Support\OrielView;
 use Oriel\Oriel\Support\PanelsRenderHook;
@@ -88,6 +90,10 @@ class InvoicesServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadTranslationsFrom(__DIR__.'/../resources/lang', 'invoices');
+
+        Oriel::translations('invoices');
+        Oriel::resources([InvoiceResource::class]);
+        Oriel::pages([InvoiceSummaryPage::class]);
 
         StatCard::configureUsing(
             fn (StatCard $card): StatCard => $card->label(__('invoices::messages.revenue')),
@@ -107,6 +113,8 @@ Set a default with `configureUsing()` on your own types and not on a core compon
 A hook placed from `boot()` applies to every request. The [render hooks](/advanced/render-hooks#registering-from-a-package) page covers the hook names, the scopes and what a hook may return.
 
 Oriel's own strings live in the `oriel` translation namespace, and the application translates them as [localization](/advanced/localization) describes. Your package's strings belong in your own namespace. Oriel sends a string to the browser as the server resolved it, so every string your package shows is translated in PHP.
+
+`Oriel::translations('invoices')` gives your namespace the fallback the `oriel` namespace has. A locale with no lines of its own, such as `en_GB`, loads its language's lines, such as `en`. Without the call, Laravel falls back only to the application's fallback locale.
 
 ## Registering routes
 
@@ -142,29 +150,26 @@ Route::middleware(['auth'])->group(function (): void {
 
 `Resource::routes()` binds the resource's list, create, view and edit routes and the endpoints behind them. `Page::route()` binds a page and the endpoints that rebuild its content, and returns a registrar so a `middleware()` call reaches all of them.
 
-## Reaching the navigation
+## Reaching the navigation and search
 
-The sidebar lists a page when a GET route without a required parameter binds it and it declares one of `$navigationLabel`, `$navigationIcon`, `$navigationGroup` or `$navigationSort`. Oriel finds the route by scanning the route table, so a page your package binds appears with no further step. See [navigation](/pages/navigation).
+A package registers its resources and pages with `Oriel::resources()` and `Oriel::pages()` in the `boot()` of its service provider. The application edits no config:
 
-A resource is different. Oriel finds resources by scanning one directory, the `search.path` in `config/oriel.php`, which is the application's own `app/Resources`. A resource that lives in your package's `vendor` directory is not found, so it appears in neither the sidebar nor [global search](/advanced/global-search). Ask the application to list it:
-
-```php config/oriel.php
+```php src/InvoicesServiceProvider.php
+use Acme\Invoices\Pages\InvoiceSummaryPage;
 use Acme\Invoices\Resources\InvoiceResource;
-use App\Resources\ProjectResource;
+use Oriel\Oriel\Oriel;
 
-return [
-    'search' => [
-        'resources' => [
-            ProjectResource::class,
-            InvoiceResource::class,
-        ],
-    ],
-];
+Oriel::resources([InvoiceResource::class]);
+Oriel::pages([InvoiceSummaryPage::class]);
 ```
 
-A non-empty `resources` list replaces the scan, so the application lists its own resources beside yours. The list feeds the sidebar and global search alike, and it needs the resource's routes registered or the navigation throws. A resource that declares no searchable attributes appears in the sidebar and stays out of search.
+A registered resource joins the sidebar and [global search](/advanced/global-search) beside the ones Oriel discovers in `search.path` and the ones the application names in `search.resources`. A class listed twice counts once. Oriel validates each class when it reads the list and throws an exception naming `Oriel::resources()` for a class that is not a resource. The sidebar throws the same way for a resource whose routes were never registered. A registered resource keeps the gates every resource has. It is left out of the sidebar when its model's policy refuses `viewAny`, or when `$shouldRegisterNavigation` is `false`, and it joins search only when it declares searchable attributes.
 
-Laravel's `config:cache` already caches the list. `oriel:cache-components` replaces only the scans, so it has nothing to add for a listed resource. See [deploying](/advanced/deploying#caching-components).
+A registered page joins the sidebar beside the routed pages, with or without a navigation static, and whether the application scans or lists its pages. Its `Page::route()` must bind a `GET` route with no required parameter, or building the navigation throws. A page that declares a navigation static and is routed appears without registering, because Oriel scans the route table. See [navigation](/pages/navigation).
+
+Call both methods from `boot()`. A registration made while a request runs ends with that request.
+
+The component cache stores only what the scans found. Registrations merge in when Oriel reads, so a cache written before or after your package registered, or cleared, never drops or doubles a resource. See [deploying](/advanced/deploying#caching-components).
 
 ## Shipping a custom node type
 
@@ -353,6 +358,13 @@ it('draws the stat card', () => {
 ```
 
 ## Method reference
+
+`Oriel\Oriel\Oriel`:
+
+- `resources(array $resources)` Lists resources in the navigation and global search.
+- `pages(array $pages)` Lists routed pages in the navigation.
+- `translations(string $namespace)` Gives a translation namespace the region to language fallback.
+- `flush()` Clears every registration, for tests.
 
 `OrielPlugin`:
 

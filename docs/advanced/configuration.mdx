@@ -102,8 +102,8 @@ The keys in `config/oriel.php`:
 | `inertia.simple_page_component` | `'OrielSimplePage'` | The Inertia component a [simple page](/pages/overview#drawing-a-page-without-the-shell) renders, which the host draws without the shell. |
 | `search.path` | `app_path('Resources')` | Directory scanned for resources that join [global search](/advanced/global-search) and the [navigation](/pages/navigation). |
 | `search.namespace` | `'App\\Resources'` | Namespace of the classes found in `search.path`. |
-| `search.resources` | `[]` | An explicit list of resource classes. A non empty list replaces the directory scan entirely. The same resources feed the [navigation](/pages/navigation). |
-| `navigation.pages` | `[]` | An explicit list of page classes for the [navigation](/pages/navigation). A non empty list replaces the route scan entirely. |
+| `search.resources` | `[]` | An explicit list of resource classes. A non empty list replaces the directory scan entirely. The same resources feed the [navigation](/pages/navigation). A package's `Oriel::resources()` registrations merge with the list. |
+| `navigation.pages` | `[]` | An explicit list of page classes for the [navigation](/pages/navigation). A non empty list replaces the route scan entirely. A package's `Oriel::pages()` registrations merge with the list. |
 | `cache_path` | `null` | Directory of the [component cache](/advanced/deploying) `oriel:cache-components` writes. `null` uses `bootstrap/cache/oriel`. |
 | `uploads.disk` | `null` | Disk that holds a [file upload](/forms/file-upload) until the form is submitted. `null` uses `filesystems.default`. |
 | `uploads.directory` | `'oriel-tmp'` | Directory on that disk that holds the temporary files. |

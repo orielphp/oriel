@@ -39,11 +39,11 @@ The prop is named `orielNavigation`. A host that draws its own chrome reads it w
 
 ## Listing a resource
 
-By default, every resource that [global search](/advanced/global-search) finds is listed, searchable or not. That is the directory scan of `search.path` and `search.namespace` in `config/oriel.php`, or the `search.resources` list when it is not empty. A resource is left out when:
+By default, every resource that [global search](/advanced/global-search) finds is listed, searchable or not. That is the directory scan of `search.path` and `search.namespace` in `config/oriel.php`, or the `search.resources` list when it is not empty. A package adds its own resources with `Oriel::resources()`, which merge with either. A resource is left out when:
 
 - Its model's policy refuses `viewAny`, the same check its list page asks.
 - It is nested, since its list needs a parent record.
-- Its routes were never registered with `routes()`. The `search.resources` list throws instead when it names such a resource.
+- Its routes were never registered with `routes()`. The `search.resources` list and `Oriel::resources()` throw instead when they name such a resource.
 - `$shouldRegisterNavigation` is `false`.
 
 The item links to the resource's list page. Its label is the plural model label in title case, so `ProjectResource` reads "Projects". You may change the item by setting the navigation statics:
@@ -102,6 +102,8 @@ return [
     ],
 ];
 ```
+
+A package adds pages with `Oriel::pages()` from its service provider, whether the application scans or lists its pages. A registered page joins the list even when it declares no navigation static, and it needs a `GET` route like any listed page. See [building a package](/advanced/packages#reaching-the-navigation-and-search).
 
 ## Ordering and grouping
 
