@@ -309,6 +309,7 @@ The label, required marker, hint and label positions stay in the label column. H
 - `id(string $id)` The form element's `id`.
 - `createAnotherLabel(string|Closure|null $label)` Add a second submit that returns to an empty create form.
 - `cancelUrl(?string $url, string|Closure|null $label = null)` Add a Cancel link beside the submit button.
+- `withoutSubmit(bool|Closure $condition = true)` Draw no submit button, for a form that only shows, such as one drawn `disabled()`.
 - `live(bool $onBlur = false, string|int|null $debounce = null, bool|Closure $condition = true)` Submit a GET filters form on every change.
 - `statePath(?string $path)` Nest a GET form's fields under one query key.
 - `fill(array $state)` Fill fields by name.

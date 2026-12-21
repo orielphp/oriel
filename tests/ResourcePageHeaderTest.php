@@ -415,7 +415,8 @@ it('hands a view page widget the page record', function () {
 
     $children = headerPageChildren("/dressed-items/{$item->id}");
 
-    expect(array_column($children, 'type'))->toBe(['flex', 'grid', 'infolist'])
+    // No infolist() declared, so the resource's form() is drawn disabled below the header.
+    expect(array_column($children, 'type'))->toBe(['flex', 'grid', 'form'])
         ->and($children[1]['children'][0]['props']['value'])->toBe('Grace');
 });
 

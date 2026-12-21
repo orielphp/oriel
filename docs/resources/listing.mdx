@@ -181,7 +181,7 @@ class ListProjects extends ListRecords
 
 A resource with no create, edit or view page manages its records from the list alone. Register `ManageRecords` as its `index` page and put a `CreateAction` in its header. The list page gives `CreateAction` the resource's model and draws the resource's `form()` in its modal.
 
-An `EditAction` with no edit page draws `form()` too, and a `ViewAction` with no view page draws `infolist()`. Each runs on the page's call route and asks the resource's policy (`create`, `update` or `view`). It is hidden for a reader the policy refuses. `ManageRecords` draws no resource breadcrumbs, only its own `$breadcrumb`:
+An `EditAction` with no edit page draws `form()` too, and a `ViewAction` with no view page draws `infolist()`, or `form()` disabled when there is no infolist. Each runs on the page's call route and asks the resource's policy (`create`, `update` or `view`). It is hidden for a reader the policy refuses. `ManageRecords` draws no resource breadcrumbs, only its own `$breadcrumb`:
 
 ```php app/Resources/Pages/ManageBrands.php
 namespace App\Resources\Pages;

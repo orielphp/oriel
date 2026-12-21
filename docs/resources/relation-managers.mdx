@@ -445,7 +445,7 @@ class CommentsRelationManager extends RelationManager
 }
 ```
 
-`viewAction()` throws a `LogicException` when `infolist()` declares no entries. On a table of your own, `ViewAction::make()->schema([...])` draws the same modal over the entries you pass.
+`viewAction()` draws `form()` disabled when `infolist()` declares no entries, and throws a `LogicException` when `form()` declares none either. On a table of your own, `ViewAction::make()->schema([...])` draws the same modal over the entries you pass.
 
 ## Making a manager read-only
 
@@ -747,7 +747,7 @@ The manager's routes and policy checks still apply to its actions. A write redir
 - `public static function getUrl(string $resource, string $action, Model $parent, string $exportAction = 'export', string $importAction = 'import'): string` The url of one of the manager's routes, with the child left as `{key}`.
 - `public static function createAction(string $resource, Model $parent, bool $another = true): Action` Opens a modal of `form()` that creates a row. `another: false` leaves out the second submit.
 - `public static function editAction(string $resource, Model $parent): Action` Opens a modal of `form()`, prefilled from the row, that saves it.
-- `public static function viewAction(string $resource, Model $parent): ViewAction` Opens a read only modal of `infolist()` over the row.
+- `public static function viewAction(string $resource, Model $parent): ViewAction` Opens a read only modal of `infolist()`, or of `form()` disabled, over the row.
 - `public function infolist(Infolist $infolist): Infolist` The entries `viewAction()` shows.
 - `public static function deleteBulkAction(string $resource, Model $parent): BulkAction` Deletes the selected rows.
 - `public static function for(Model $owner, ?string $resource = null): OwnedRelationManager` The manager bound to one owner. It has `getOwnerRecord()`, `getTable()`, `getUrl()`, `getRedirectUrl()`, `redirectAfterMutation()`, `recordSelect()` and every action factory, each taking the static's arguments without `$resource` and `$parent`.

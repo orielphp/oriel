@@ -155,7 +155,7 @@ class ManageRelatedRecords extends Page
                 $component->schema($this->form(Form::make())->getComponents());
             }
 
-            if ($component instanceof ViewAction && ! $component->opensModal() && ($entries = $this->infolist(Infolist::make())->getComponents()) !== []) {
+            if ($component instanceof ViewAction && ! $component->opensModal() && ($entries = $this->infolist(Infolist::make())->getComponents() ?: $this->form(Form::make())->getComponents()) !== []) {
                 $component->schema($entries);
             }
 

@@ -1998,8 +1998,13 @@ abstract class RelationManager
     {
         $entries = static::forOwner($parent)->infolist(Infolist::make())->getComponents();
 
+        // As v5's getDefaultActionSchemaResolver(): no infolist draws the form, disabled.
         if ($entries === []) {
-            throw new LogicException(sprintf('%s::viewAction() shows the manager\'s infolist(), which declares no entries. Declare them in infolist(), or build the ViewAction by hand with schema().', static::class));
+            $entries = static::relationshipForm(Operation::View, $parent)->getComponents();
+        }
+
+        if ($entries === []) {
+            throw new LogicException(sprintf('%s::viewAction() shows the manager\'s infolist() or, with none, its form(), and both declare nothing. Declare entries in infolist(), or build the ViewAction by hand with schema().', static::class));
         }
 
         return ViewAction::make()

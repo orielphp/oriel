@@ -62,7 +62,7 @@ _31 rows: 24 full, 1 partial, 0 missing, 0 rejected, 5 settled, 1 oriel-only._
 
 **Whole.** The common path is near drop in. An action's closure runs on the page's own call route with v5's lifecycle hooks, notifications and redirect (ADR-0170), or posts to the application's route; prefill is inline or a GET; trigger icons, icon buttons, tooltips and sizes on actions and group triggers, a button group drawn inline as v5's segmented run, slideOver, modal content as schema, extra footer actions, action arguments with the second submit, nested actions reading their parent modal, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
 
-**Gap.** One `partial` row: ViewAction, which has no `mutateRecordDataUsing()` and no fallback to the form drawn disabled when no infolist is declared.
+**Gap.** One `partial` row: ViewAction, on hiding a hand built action or an `ImportAction` in a read only manager's header, which v5's `RelationManager` denies.
 
 **Refused.** Nothing outright. Five rows are `settled`: nested action parent data (a nested action reads, validates and fills its parent modal and takes its record as v5 hands it; a round trip needing a row beyond the nearest outer one answers nothing, and one defect is filed), trigger chrome, the modal chrome tail, `Actions::make()` (a `Flex` whose children default to `grow(false)`, with `fullWidth()`, and the hide-when-empty and label members left out), and Import/Export (the export picker's select-all links are server closures).
 

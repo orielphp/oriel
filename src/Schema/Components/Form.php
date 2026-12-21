@@ -136,6 +136,12 @@ final class Form extends Component
         return $label === null ? $this->forgetProp('createAnotherLabel') : $this->prop('createAnotherLabel', $label);
     }
 
+    /** A form that only shows: no submit button, as a disabled view of a record draws it. */
+    public function withoutSubmit(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('hideSubmitAction', $condition, false);
+    }
+
     /** A Cancel link beside the submit, v5's form Cancel action, to the url given; null removes it. */
     public function cancelUrl(?string $url, string|Closure|null $label = null): static
     {

@@ -118,7 +118,7 @@ class ListRecords extends Page
                 $component->schema($resource::form(Form::make())->getComponents());
             }
 
-            if ($component instanceof ViewAction && ! $component->hasUrl() && ! $component->opensModal() && ($entries = $resource::infolist(Infolist::make())->getComponents()) !== []) {
+            if ($component instanceof ViewAction && ! $component->hasUrl() && ! $component->opensModal() && ($entries = $resource::infolist(Infolist::make())->getComponents() ?: $resource::form(Form::make())->getComponents()) !== []) {
                 $component->schema($entries);
             }
 

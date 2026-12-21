@@ -3,7 +3,7 @@ title: "Viewing records"
 description: "Build a resource view page that shows a record read only with an infolist, header actions, stats and read only relation tables, and customize the page class."
 ---
 
-The view page shows one record without a form. You declare what it shows in the resource's `infolist()` method. Oriel draws it under the record's title, with an Edit action beside the heading.
+The view page shows one record without a form. You declare what it shows in the resource's `infolist()` method. Oriel draws it under the record's title, with an Edit action beside the heading. A resource with no `infolist()` entries shows its `form()` instead, disabled and without a submit button.
 
 ```php
 use Oriel\Oriel\Schema\Components\Infolist;

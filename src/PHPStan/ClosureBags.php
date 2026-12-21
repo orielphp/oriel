@@ -44,6 +44,7 @@ use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
+use Oriel\Oriel\Schema\Components\ViewAction;
 use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Entries\Entry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn as EntryTableColumn;
@@ -292,6 +293,7 @@ final class ClosureBags
         RichEditor::class => ['getFileAttachmentUrlUsing'],
         Select::class => ['createOptionUsing', 'getSearchResultsUsing', 'modifyWhenResolvedUsing', 'optionsUrlQueryUsing'],
         Form::class => ['authorizeSaveUsing', 'respondToSave'],
+        ViewAction::class => ['mutateRecordDataUsing'],
         ReplicateAction::class => ['afterReplicaSaved', 'beforeReplicaSaved', 'mutateRecordDataUsing'],
         Table::class => ['authorizeSavedViewsUsing', 'checkIfRecordIsSelectableUsing', 'modifyQueryUsing', 'persistColumnsUsing', 'reorderRecordsTriggerAction', 'resolveSelectedRecordsUsing', 'respondToEdit', 'respondToReorder', 'searchUsing'],
         Group::class => ['getDescriptionFromRecordUsing', 'getKeyFromRecordUsing', 'getTitleFromRecordUsing'],

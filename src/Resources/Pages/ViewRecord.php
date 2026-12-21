@@ -8,10 +8,13 @@ use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\Operation;
 
 /**
  * The resource view page. The record resolves through the resource's resolveRecord() as
@@ -32,11 +35,44 @@ class ViewRecord extends Page
     {
         $resource = $this->resource($this->request());
 
+        $infolist = $resource::infolist(Infolist::make()->record($this->getRecord()));
+
+        // As v5's getDefaultActionSchemaResolver(): the form, drawn disabled, when no infolist is declared.
+        if ($infolist->getComponents() === []) {
+            $form = $this->disabledForm($resource);
+
+            if ($form !== null) {
+                return $this->withHeader([$form]);
+            }
+        }
+
         // The record is given to the container before the author's schema is composed onto it, so
         // every entry the resource declares, however deeply nested, resolves against it. A
-        // resource with no infolist yields an empty container rather than an error, which keeps an
+        // resource with neither yields an empty container rather than an error, which keeps an
         // index-only resource legal.
-        return $this->withHeader([$resource::infolist(Infolist::make()->record($this->getRecord()))]);
+        return $this->withHeader([$infolist]);
+    }
+
+    /**
+     * @param  class-string<\Oriel\Oriel\Resources\Resource>  $resource
+     */
+    private function disabledForm(string $resource): ?Form
+    {
+        $record = $this->getRecord();
+
+        // A GET form with no submit: nothing here can write.
+        $form = $resource::authorForm(
+            Form::make($resource::routeUrl('view', ['record' => $record]))->operation(Operation::View)->record($record)->method('get')->withoutSubmit()->disabled(),
+        );
+
+        if ($form->getComponents() === []) {
+            return null;
+        }
+
+        $form->fill($record->attributesToArray())->model($resource::getModel())->fillRelationships($record);
+        $resource::prepareForm($form);
+
+        return $form;
     }
 
     #[\Override]

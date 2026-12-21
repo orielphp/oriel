@@ -149,7 +149,20 @@ Table::make('comments')
 
 A page must draw the table, because the page fetches the row as the modal opens. A `records()` table's row is its array. `schema()` also takes a closure. It is given the modal's `Infolist` as `$schema` and the row's `$record`, and it returns the entries or the infolist filled with `components()`.
 
-A relation manager builds one over its `infolist()` with `viewAction()`. On a resource's list page, a `ViewAction` without `schema()` opens the resource's view page when it has one.
+Pass fields to `schema()` instead and the modal draws them as a form, disabled and filled from the record, with no submit. `mutateRecordDataUsing()` reshapes the record's attributes before they fill it:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\ViewAction;
+
+ViewAction::make()
+    ->schema([TextInput::make('title')])
+    ->mutateRecordDataUsing(fn (array $data): array => [...$data, 'title' => strtoupper($data['title'])])
+```
+
+An infolist reads the record itself, so `mutateRecordDataUsing()` changes only what a form is filled with.
+
+A relation manager builds one over its `infolist()` with `viewAction()`, or over its `form()`, disabled, when it declares no infolist. On a resource's list page, a `ViewAction` without `schema()` opens the resource's view page when it has one.
 
 ## Editing a record
 
@@ -365,7 +378,8 @@ Every preset is an `Action`, or a `BulkAction` for the bulk counterparts. Each t
 - `beforeReplicaSaved(?Closure $callback)` Runs before the copy is saved.
 - `afterReplicaSaved(?Closure $callback)` Runs after the copy is saved.
 - `getReplica()` The saved copy.
-- `ViewAction::make()` Label View, `gray`, a read only modal of the entries `schema()` takes, no submit, a Close control. With no schema on a resource list, the view page.
+- `ViewAction::make()` Label View, `gray`, a read only modal of the entries `schema()` takes, or of its fields drawn disabled, no submit, a Close control. With no schema on a resource list, the view page.
+- `mutateRecordDataUsing(?Closure $callback)` Reshape the record's attributes, passed as `$data`, before they fill a form schema.
 - `CreateAction::make()` Label "New :label", a modal of its schema that creates a record of its model on the page's call route and says Created. It saves through its relationship when it has one.
 - `model(string|Closure|null $model)` The model the action creates.
 - `relationship(?Closure $relationship)` Save through a relation.
