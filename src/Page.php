@@ -2880,6 +2880,10 @@ abstract class Page implements HasMiddleware
                 throw new RuntimeException(sprintf('The "%s" hook draws in the user menu and takes actions only, and got %s. A menu item is an action: use Action::make().', $hook->value, class_basename($node)));
             }
 
+            if ($node instanceof Action && $hook->isMenuItems() && $node->isConfirmationRequired()) {
+                throw new RuntimeException(sprintf('An action in the "%s" hook cannot require confirmation: a user menu item fires on select, with no dialog to confirm it in.', $hook->value));
+            }
+
             if ($node instanceof Table || $node instanceof Region || $node instanceof Form) {
                 throw new RuntimeException(sprintf(
                     'A %s cannot go in a chrome hook ("%s"): the shell draws it outside the page, so it has no table state, region or form to answer to. Put it in a page hook, or link to a page that draws it.',

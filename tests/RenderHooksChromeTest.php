@@ -181,6 +181,12 @@ it('takes actions only in the user menu profile points, and says so', function (
     expect(fn () => rchProps())->toThrow(Throwable::class, 'takes actions only');
 })->with(['before' => 'user-menu.profile.before', 'after' => 'user-menu.profile.after']);
 
+it('refuses a confirming action in a user menu profile point, and names the way out', function (string $hook): void {
+    OrielView::registerRenderHook(PanelsRenderHook::from($hook), fn (): Action => Action::make('Wipe')->key('wipe')->requiresConfirmation()->action(fn () => null));
+
+    expect(fn () => rchProps())->toThrow(Throwable::class, 'cannot require confirmation');
+})->with(['before' => 'user-menu.profile.before', 'after' => 'user-menu.profile.after']);
+
 it('refuses a table in a new shell point too, and a form', function (string $hook): void {
     OrielView::registerRenderHook(PanelsRenderHook::from($hook), fn (): Table => Table::make('t')->records(fn (): array => []));
 
