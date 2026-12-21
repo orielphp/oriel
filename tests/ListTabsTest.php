@@ -26,6 +26,7 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Tabs;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Configurations\SavedView;
+use Oriel\Oriel\Schema\Enums\IconPosition;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /*
@@ -576,3 +577,32 @@ it('refuses a plain page\'s badge endpoint to a reader the page refuses, by canA
     $this->getJson('/tb-guarded/_oriel/tab-badges/orders')->assertForbidden();
     TbGuardedPage::$authorized = true;
 });
+
+it('carries a badge tooltip beside the badge, a closure receiving the badge, and nothing without a badge', function (): void {
+    $tab = fn (): Tab => Tab::make()->badge(fn (Builder $query): int => $query->count())->badgeTooltip(fn (string $badge): string => "{$badge} new orders")->query(fn (Builder $query) => $query->where('status', 'new'));
+
+    TbPage::$table = fn (): Table => tbTable()->tabs(['new' => $tab()]);
+    expect((array) tbPage()['tabs'][0]['badge'])->toBe(['label' => '7', 'tooltip' => '7 new orders']);
+
+    TbPage::$table = fn (): Table => tbTable()->tabs(['new' => $tab()->lazyLoadedBadge()]);
+    $this->getJson('/tb/_oriel/tab-badges/orders')->assertOk()->assertExactJson(['new' => ['label' => '7', 'tooltip' => '7 new orders']]);
+
+    expect(Tab::make('Bare')->badgeTooltip('x')->tableTabProps('t', null))->not->toHaveKey('badge');
+});
+
+it('draws a layout tab\'s badge tooltip on the tab node', function (): void {
+    $props = Tab::make('Mail')->badge(3)->badgeTooltip('Unread')->toNode()['props'];
+
+    expect((array) $props['badge'])->toBe(['label' => '3', 'tooltip' => 'Unread']);
+});
+
+it('sends a badge icon position only when it is after, takes the enum, a closure and refuses an unknown side', function (): void {
+    $badge = fn (Tab $tab): array => (array) $tab->tableTabProps('t', null)['badge'];
+
+    expect($badge(Tab::make('A')->badge(1)->badgeIcon('star')->badgeIconPosition('after')))->toBe(['label' => '1', 'icon' => 'star', 'iconPosition' => 'after'])
+        ->and($badge(Tab::make('A')->badge(1)->badgeIcon('star')->badgeIconPosition(IconPosition::After)))->toHaveKey('iconPosition', 'after')
+        ->and($badge(Tab::make('A')->badge(1)->badgeIcon('star')->badgeIconPosition(fn (string $badge): string => $badge === '1' ? 'after' : 'before')))->toHaveKey('iconPosition', 'after')
+        ->and($badge(Tab::make('A')->badge(1)->badgeIcon('star')->badgeIconPosition('before')))->not->toHaveKey('iconPosition');
+
+    Tab::make('A')->badge(1)->badgeIconPosition('middle')->tableTabProps('t', null);
+})->throws(InvalidArgumentException::class, 'badge icon position');

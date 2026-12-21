@@ -79,7 +79,7 @@ Tabs::make('Account settings')
 
 ## Adding icons and badges
 
-You may put a registered icon beside a tab's label using the `icon()` method. `iconPosition()` moves it after the label with `after`, and by default it is `before`. You may add a count or a short status using `badge()`, and style it with `badgeColor()` and `badgeIcon()`:
+You may put a registered icon beside a tab's label using the `icon()` method. `iconPosition()` moves it after the label with `after`, and by default it is `before`. You may add a count or a short status using `badge()`, and style it with `badgeColor()`, `badgeIcon()` and `badgeIconPosition()`. `badgeTooltip()` explains the badge on hover and focus:
 
 ```php
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
@@ -89,6 +89,7 @@ Tab::make('Notifications')
     ->iconPosition('after')
     ->badge(3)
     ->badgeColor('warning')
+    ->badgeTooltip('Unread notifications')
     ->schema([])
 ```
 
@@ -239,6 +240,8 @@ A deferred tab needs no `key()`, because its key comes from its label. Set one y
 - `badge(string|int|float|Closure $badge)` Count or short status beside the label.
 - `badgeColor(string|Closure $color)` Badge color.
 - `badgeIcon(string $icon)` Icon inside the badge.
+- `badgeIconPosition(IconPosition|string|Closure|null $position)` `before` (default) or `after`. A closure receives `badge`.
+- `badgeTooltip(string|Closure $tooltip)` Tooltip on the badge. A closure receives `badge`. It is also read after the badge text for assistive technology.
 - `deferLoading(bool|Closure $condition = true)` Load the tab's content when it is selected.
 - `disabled(bool|Closure $condition = true)` Disable every field in the tab.
 - `disabledOn(Operation|string|array $operations)` Disable every field in the tab on these operations.

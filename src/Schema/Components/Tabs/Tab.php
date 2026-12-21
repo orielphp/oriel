@@ -18,6 +18,7 @@ use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Concerns\InheritsColumns;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
+use Oriel\Oriel\Schema\Enums\IconPosition;
 
 /**
  * A label, its own schema and grid (one column, or the Tabs container's), an icon and a badge.
@@ -98,6 +99,18 @@ final class Tab extends Component implements DefersLoading
     public function badgeIcon(string $icon): static
     {
         return $this->setBadge('icon', $icon);
+    }
+
+    /** "before" is the default and omitted; a closure also receives the badge. */
+    public function badgeIconPosition(IconPosition|string|Closure|null $position): static
+    {
+        return $this->setBadge('iconPosition', $position);
+    }
+
+    /** v5's HasBadgeTooltip: only with a badge, and a closure also receives the badge. */
+    public function badgeTooltip(string|Closure $tooltip): static
+    {
+        return $this->setBadge('tooltip', $tooltip);
     }
 
     /** A list tab's scope on its table's query, v5's alias of modifyQueryUsing(). */
@@ -258,6 +271,20 @@ final class Tab extends Component implements DefersLoading
 
         if (in_array($badge['color'] ?? null, ['primary', null], true)) {
             unset($badge['color']);
+        }
+
+        if (array_key_exists('iconPosition', $badge)) {
+            $position = $badge['iconPosition'] instanceof IconPosition ? $badge['iconPosition']->value : $badge['iconPosition'];
+
+            if (! in_array($position, [null, 'before', 'after'], true)) {
+                throw new InvalidArgumentException(sprintf('A tab badge icon position must be "before" or "after", not "%s".', is_scalar($position) ? $position : get_debug_type($position)));
+            }
+
+            $badge['iconPosition'] = $position;
+
+            if ($position !== 'after') {
+                unset($badge['iconPosition']);
+            }
         }
 
         return (object) $badge;
