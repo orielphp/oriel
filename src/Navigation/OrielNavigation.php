@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Oriel\Oriel\Clusters\Cluster;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Pages\CreateRecord;
 use Oriel\Oriel\Resources\Pages\EditRecord;
@@ -59,13 +60,22 @@ final class OrielNavigation
     {
         $items = [];
 
-        foreach (self::resources() as $resource) {
-            array_push($items, ...$resource::getNavigationItems());
+        $clusters = [];
+
+        foreach (self::accessibleMembers() as $member) {
+            if (($cluster = $member::getCluster()) !== null) {
+                $clusters[$cluster] = true;
+
+                continue;
+            }
+
+            array_push($items, ...$member::getNavigationItems());
         }
 
-        foreach (array_keys(self::pages()) as $page) {
-            if ($page::shouldRegisterNavigation() && $page::canAccess()) {
-                array_push($items, ...$page::getNavigationItems());
+        // A cluster is one item, v5's, drawn only while a member may be opened.
+        foreach (array_keys($clusters) as $cluster) {
+            if ($cluster::shouldRegisterNavigation() && $cluster::canAccess()) {
+                array_push($items, ...$cluster::getNavigationItems());
             }
         }
 
@@ -113,6 +123,84 @@ final class OrielNavigation
                 return ['label' => (string) $label, ...($group instanceof NavigationGroup ? $group->attributes() : self::undeclared()), 'items' => $groups[$label]];
             }, $labels),
         ]];
+    }
+
+    /**
+     * The resources and pages the reader may open, in the order the list draws them.
+     *
+     * @return list<class-string<Page>|class-string<resource>>
+     */
+    private static function accessibleMembers(): array
+    {
+        $members = self::resources();
+
+        foreach (array_keys(self::pages()) as $page) {
+            if ($page::shouldRegisterNavigation() && $page::canAccess()) {
+                $members[] = $page;
+            }
+        }
+
+        return $members;
+    }
+
+    /**
+     * What a cluster's sub navigation lists: the items of every member the reader may open.
+     *
+     * @internal
+     *
+     * @param  class-string<Cluster>  $cluster
+     * @return list<NavigationItem>
+     */
+    public static function clusterNavigation(string $cluster): array
+    {
+        $items = [];
+
+        foreach (self::accessibleMembers() as $member) {
+            if ($member::getCluster() === $cluster) {
+                array_push($items, ...$member::getNavigationItems());
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * Where the cluster opens: its first member in the order the sub navigation draws them, or
+     * null when no member may be opened.
+     *
+     * @internal
+     *
+     * @param  class-string<Cluster>  $cluster
+     */
+    public static function clusterUrl(string $cluster): ?string
+    {
+        $url = Page::arrangeSubNavigation(self::clusterNavigation($cluster))[0]['url'] ?? null;
+
+        return is_string($url) ? $url : null;
+    }
+
+    /**
+     * Whether a request path belongs to a member of the cluster: a member's own path or any path
+     * beneath it, which v5 answers with the cluster's route pattern.
+     *
+     * @internal
+     *
+     * @param  class-string<Cluster>  $cluster
+     */
+    public static function clusterHolds(string $cluster, string $path): bool
+    {
+        $path = '/'.ltrim($path, '/');
+
+        foreach (self::clusterNavigation($cluster) as $item) {
+            $url = $item->toArray()['url'] ?? null;
+            $own = is_string($url) ? parse_url($url, PHP_URL_PATH) : null;
+
+            if (is_string($own) && str_starts_with($own, '/') && ($path === $own || str_starts_with($path, rtrim($own, '/').'/'))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -334,6 +422,7 @@ final class OrielNavigation
             || $page::getNavigationIcon() !== null
             || $page::getNavigationGroup() !== null
             || $page::getNavigationParentItem() !== null
-            || $page::getNavigationSort() !== null;
+            || $page::getNavigationSort() !== null
+            || $page::getCluster() !== null;
     }
 }

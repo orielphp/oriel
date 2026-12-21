@@ -63,6 +63,12 @@ trait InteractsWithHeader
         ];
     }
 
+    #[\Override]
+    protected function cluster(): ?string
+    {
+        return $this->resource($this->request())::getCluster();
+    }
+
     /**
      * A record page draws the resource's record sub navigation around its content, where the page
      * or else the resource places it (v5's `getRecordSubNavigation()` and `$subNavigationPosition`).
@@ -72,12 +78,14 @@ trait InteractsWithHeader
      */
     protected function withSubNavigation(array $content): array
     {
-        if (! $this instanceof EditRecord && ! $this instanceof ViewRecord && ! $this instanceof ManageRelatedRecords) {
-            return $content;
-        }
-
         $resource = $this->resource($this->request());
-        $items = $resource::getRecordSubNavigation($this);
+
+        // v5 draws the cluster's sub navigation on the list page only: a record page keeps its own, and a create page has none.
+        $items = match (true) {
+            $this instanceof ListRecords => $this->subNavigationItems(),
+            $this instanceof EditRecord, $this instanceof ViewRecord, $this instanceof ManageRelatedRecords => $resource::getRecordSubNavigation($this),
+            default => [],
+        };
 
         if ($items === []) {
             return $content;

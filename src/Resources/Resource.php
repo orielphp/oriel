@@ -679,7 +679,9 @@ abstract class Resource
 
     public static function getSubNavigationPosition(): SubNavigationPosition
     {
-        return static::$subNavigationPosition ?? SubNavigationPosition::Start;
+        $cluster = static::getCluster();
+
+        return static::$subNavigationPosition ?? ($cluster === null ? SubNavigationPosition::Start : $cluster::getSubNavigationPosition());
     }
 
     /**
@@ -743,7 +745,9 @@ abstract class Resource
     public static function getRoutePrefix(): string
     {
         if (! static::isNested()) {
-            return static::getSlug();
+            $cluster = static::getCluster();
+
+            return $cluster === null ? static::getSlug() : $cluster::getSlug().'/'.static::getSlug();
         }
 
         return static::getParentResource()::getRegisteredRoutePrefix().'/{'.static::getParentRouteParameterName().'}/'.static::getSlug();

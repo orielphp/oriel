@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Navigation\Concerns;
 
+use Oriel\Oriel\Clusters\Cluster;
 use Oriel\Oriel\Navigation\NavigationItem;
 use Oriel\Oriel\Navigation\OrielNavigation;
 
@@ -31,6 +32,14 @@ trait HasNavigation
     /** A plain string, where v5 also takes Htmlable: markup is not passed through on the wire. */
     protected static ?string $navigationBadgeTooltip = null;
 
+    /**
+     * The cluster this page or resource belongs to (ADR-0181), v5's static. It then leaves the
+     * sidebar list for its cluster's item and draws the cluster's sub navigation.
+     *
+     * @var class-string<Cluster>|null
+     */
+    protected static ?string $cluster = null;
+
     /** False keeps a reachable destination out of the navigation. */
     protected static bool $shouldRegisterNavigation = true;
 
@@ -44,6 +53,12 @@ trait HasNavigation
     public static function getActiveNavigationIcon(): ?string
     {
         return static::$activeNavigationIcon;
+    }
+
+    /** @return class-string<Cluster>|null */
+    public static function getCluster(): ?string
+    {
+        return static::$cluster;
     }
 
     public static function getNavigationGroup(): ?string

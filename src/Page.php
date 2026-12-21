@@ -33,6 +33,7 @@ use Oriel\Oriel\Actions\ActionLifecycle;
 use Oriel\Oriel\Actions\ActionStatus;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Actions\SealedArguments;
+use Oriel\Oriel\Clusters\Cluster;
 use Oriel\Oriel\Http\Precognition;
 use Oriel\Oriel\Http\PreloadFamilies;
 use Oriel\Oriel\Http\SkipUnchangedSessionWrite;
@@ -3181,7 +3182,9 @@ abstract class Page implements HasMiddleware
 
     public static function getSubNavigationPosition(): SubNavigationPosition
     {
-        return static::$subNavigationPosition ?? SubNavigationPosition::Start;
+        $cluster = static::getCluster();
+
+        return static::$subNavigationPosition ?? ($cluster === null ? SubNavigationPosition::Start : $cluster::getSubNavigationPosition());
     }
 
     /**
@@ -3192,7 +3195,19 @@ abstract class Page implements HasMiddleware
      */
     public function getSubNavigation(): array
     {
-        return [];
+        $cluster = $this->cluster();
+
+        return $cluster !== null && $cluster::shouldRegisterSubNavigation() ? OrielNavigation::clusterNavigation($cluster) : [];
+    }
+
+    /**
+     * The cluster this page draws and answers for; a resource's page takes its resource's.
+     *
+     * @return class-string<Cluster>|null
+     */
+    protected function cluster(): ?string
+    {
+        return static::getCluster();
     }
 
     /**
@@ -3206,9 +3221,20 @@ abstract class Page implements HasMiddleware
      */
     public function subNavigationItems(): array
     {
+        return self::arrangeSubNavigation($this->getSubNavigation());
+    }
+
+    /**
+     * @internal
+     *
+     * @param  list<NavigationItem|NavigationGroup>  $members
+     * @return list<array<string, mixed>>
+     */
+    public static function arrangeSubNavigation(array $members): array
+    {
         $rows = [];
 
-        foreach ($this->getSubNavigation() as $member) {
+        foreach ($members as $member) {
             $group = $member instanceof NavigationGroup ? $member->getLabel() : null;
 
             foreach ($member instanceof NavigationGroup ? $member->itemList() : [$member] as $item) {
@@ -3287,6 +3313,15 @@ abstract class Page implements HasMiddleware
 
         foreach ($this->getBreadcrumbs() as $url => $label) {
             $trail[] = is_string($url) ? ['label' => $label, 'url' => $url] : ['label' => $label];
+        }
+
+        $cluster = $this->cluster();
+
+        // v5's unshiftClusterBreadcrumbs(): the cluster's crumb first, once. A list rather than the
+        // url keyed trail, since the cluster opens at its first member, whose own crumb shares the url.
+        if ($cluster !== null && ($trail[0]['label'] ?? null) !== $cluster::getClusterBreadcrumb()) {
+            $url = $cluster::getNavigationUrl();
+            array_unshift($trail, ['label' => $cluster::getClusterBreadcrumb(), ...($url === null ? [] : ['url' => $url])]);
         }
 
         return $trail;
