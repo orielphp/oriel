@@ -26,6 +26,17 @@ final class Region extends Component
 
     public const string DEFERRED_PROP = 'deferred';
 
+    /** The prefix the shell's render hook regions are named under (`hook-content-start`), refused to an author's region. */
+    public const string HOOK_PREFIX = 'hook-';
+
+    /** @internal */
+    public static function assertNotReserved(string $name): void
+    {
+        if (str_starts_with($name, self::HOOK_PREFIX)) {
+            throw new InvalidArgumentException(sprintf('Region name "%s" is reserved: the "%s" prefix names the shell\'s render hook regions. Pick another name.', $name, self::HOOK_PREFIX));
+        }
+    }
+
     /**
      * One validator for placeholders and for Page::regions() keys.
      *
@@ -50,6 +61,7 @@ final class Region extends Component
         }
 
         self::assertValidName($name);
+        self::assertNotReserved($name);
 
         $region = self::instantiate();
         $region->prop('name', $name);

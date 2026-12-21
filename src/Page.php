@@ -2846,6 +2846,49 @@ abstract class Page implements HasMiddleware
     }
 
     /**
+     * The shell's render hook regions this page has a hook for, keyed `hook-<point>`. Reserved names
+     * kept out of declaredRegions(), so no placeholder can name one and the envelope check holds.
+     * Decided by scope alone: no hook closure runs until a request asks for the region's prop.
+     *
+     * @return array<string, callable(): array<Component>>
+     */
+    private function hookRegions(): array
+    {
+        $regions = [];
+
+        foreach (PanelsRenderHook::CHROME as $hook) {
+            if (OrielView::matches($hook, $this)) {
+                $regions[Region::HOOK_PREFIX.$hook->point()] = fn (): array => $this->chromeHookNodes($hook);
+            }
+        }
+
+        return $regions;
+    }
+
+    /**
+     * What a chrome hook returns, refused where the shell cannot give it a seat: a table, a region
+     * or a form needs the page's own endpoints and state, which a point outside the page lacks.
+     *
+     * @return list<Component>
+     */
+    private function chromeHookNodes(PanelsRenderHook $hook): array
+    {
+        $nodes = OrielView::nodes($hook, $this, method_exists($this, 'getRecord') ? ['record' => $this->getRecord()] : []);
+
+        foreach ($nodes as $node) {
+            if ($node instanceof Table || $node instanceof Region || $node instanceof Form) {
+                throw new RuntimeException(sprintf(
+                    'A %s cannot go in a chrome hook ("%s"): the shell draws it outside the page, so it has no table state, region or form to answer to. Put it in a page hook, or link to a page that draws it.',
+                    class_basename($node),
+                    $hook->value,
+                ));
+            }
+        }
+
+        return $nodes;
+    }
+
+    /**
      * The `regions` prop, or nothing when the page declares no region.
      *
      * The outer value must stay a plain array with closure leaves: Inertia applies the partial
@@ -2856,7 +2899,11 @@ abstract class Page implements HasMiddleware
      */
     private function regionProps(): array
     {
-        $regions = $this->declaredRegions();
+        $declared = $this->declaredRegions();
+
+        array_map(Region::assertNotReserved(...), array_keys($declared));
+
+        $regions = [...$declared, ...$this->hookRegions()];
 
         if ($regions === []) {
             return [];
@@ -2962,7 +3009,7 @@ abstract class Page implements HasMiddleware
      */
     private function regionDeclaration(string $name): callable|DeferredRegion
     {
-        return $this->declaredRegions()[$name] ?? throw new RuntimeException(sprintf(
+        return $this->declaredRegions()[$name] ?? $this->hookRegions()[$name] ?? throw new RuntimeException(sprintf(
             '%s has no region named "%s".',
             static::class,
             $name,
@@ -3199,7 +3246,7 @@ abstract class Page implements HasMiddleware
      */
     private function declaresRegion(mixed $region): bool
     {
-        return $region === null || (is_string($region) && array_key_exists($region, $this->declaredRegions()));
+        return $region === null || (is_string($region) && (array_key_exists($region, $this->declaredRegions()) || array_key_exists($region, $this->hookRegions())));
     }
 
     /** A dashboard's `$filters` (`HasFilters`), set before anything builds on every route that builds the page's content. */

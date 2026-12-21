@@ -47,4 +47,32 @@ enum PanelsRenderHook: string
     case ResourcePagesListRecordsTabsEnd = 'resource.pages.list-records.tabs.end';
     case ResourceTabsStart = 'resource.tabs.start';
     case ResourceTabsEnd = 'resource.tabs.end';
+    case BodyStart = 'body.start';
+    case BodyEnd = 'body.end';
+    case LayoutStart = 'layout.start';
+    case LayoutEnd = 'layout.end';
+    case SimpleLayoutStart = 'simple-layout.start';
+    case SimpleLayoutEnd = 'simple-layout.end';
+    case ContentBefore = 'content.before';
+    case ContentAfter = 'content.after';
+    case ContentStart = 'content.start';
+    case ContentEnd = 'content.end';
+    case Footer = 'footer';
+
+    /** The hooks the shell draws, not the page: they travel as reserved regions named `hook-<point>`. */
+    public const array CHROME = [
+        self::BodyStart, self::BodyEnd, self::LayoutStart, self::LayoutEnd, self::SimpleLayoutStart, self::SimpleLayoutEnd,
+        self::ContentBefore, self::ContentAfter, self::ContentStart, self::ContentEnd, self::Footer,
+    ];
+
+    public function isChrome(): bool
+    {
+        return in_array($this, self::CHROME, true);
+    }
+
+    /** The hook's region name's tail: `content.start` is `content-start`. */
+    public function point(): string
+    {
+        return str_replace('.', '-', $this->value);
+    }
 }

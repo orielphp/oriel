@@ -114,6 +114,12 @@ final class OrielView
         return $hook(...$arguments);
     }
 
+    /** Whether a hook on $name is registered for $page, which runs no closure. @internal */
+    public static function matches(PanelsRenderHook $name, Page $page): bool
+    {
+        return array_any(self::current()->hooks[$name->value] ?? [], static fn (array $entry): bool => $entry[1] === [] || self::scoped($page, $entry[1]));
+    }
+
     /** Whether any table or relation manager hook is registered, so a page with none walks no table. @internal */
     public static function hasTableHooks(): bool
     {
