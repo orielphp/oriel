@@ -931,7 +931,7 @@ abstract class Page implements HasMiddleware
      * is stripped before an endpoint url is derived; otherwise each round trip would append another
      * copy and the second would 404.
      */
-    private static function pageUrl(Request $request): string
+    protected static function pageUrl(Request $request): string
     {
         return preg_replace('#/('.preg_quote(self::REACTIVE_SEGMENT, '#').'|'.preg_quote(self::CALL_SEGMENT, '#').'/.*)$#', '', $request->url()) ?? $request->url();
     }

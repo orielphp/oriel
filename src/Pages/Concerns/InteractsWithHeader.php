@@ -11,6 +11,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Actions;
+use Oriel\Oriel\Schema\Components\FilterAction;
 use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
@@ -262,6 +263,10 @@ trait InteractsWithHeader
     {
         // Asked before the call walk lends them, since visibility is read here.
         foreach ($actions as $action) {
+            if ($action instanceof FilterAction) {
+                $action->forPage($this);
+            }
+
             if ($action instanceof Action) {
                 $action->pageDefaults($this->getDefaultActionRecordTitle(...), $this->getDefaultActionModel(...));
             }
