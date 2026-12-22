@@ -168,6 +168,19 @@ const section = (heading) => (page) => page.locator('[data-slot="card"]').filter
 // state (pinAfterSteps pins the first N targets, or all, once the steps have run). anchor names the element to scroll to before the steps when the target only exists
 // after them. hide removes parts of the page the documented snippet does not declare, such as a
 // playground field's helper text or a table's per column search row.
+// The repeater demo's dialog with a project picked in its first row; returns that row's task search.
+const planWork = async (page) => {
+    await page.getByRole('button', { name: 'Plan work' }).click();
+    await page.locator('[data-oriel-table-select="work.0.project_id"] [data-oriel-table-select-trigger]').click();
+    // The seeded project with the most tasks, so the search below it has something to find.
+    await page.locator('[data-oriel-table-select-modal] input[type="search"], [data-oriel-table-select-modal] input[placeholder="Search"]').first().fill('Wire protocol');
+    await page.locator('[data-oriel-table-select-modal] [data-slot="table-body"] > [data-slot="table-row"]').filter({ hasText: 'Wire protocol' }).locator('[data-slot="table-select-row"]').click();
+    await page.locator('[data-oriel-table-select-submit]').click();
+    await page.locator('[data-oriel-table-select-modal]').waitFor({ state: 'detached' });
+
+    return page.locator('[data-slot="oriel-repeater-item"] input[role="combobox"]').first();
+};
+
 const shots = [
     {
         file: 'introduction/getting-started/first-page',
@@ -1720,6 +1733,28 @@ const shots = [
             await page.locator('[data-oriel-table-select-modal] [data-slot="table-body"] > [data-slot="table-row"]').first().waitFor();
             await page.waitForLoadState('networkidle');
             await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'forms/modal-table-select/in-repeater',
+        path: '/oriel-table-select',
+        anchor: (page) => page.getByRole('button', { name: 'Plan work' }),
+        target: (page) => page.locator('[role="dialog"]').filter({ hasText: 'Plan work' }),
+        steps: async (page) => {
+            await planWork(page);
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'forms/select/in-repeater',
+        path: '/oriel-table-select',
+        anchor: (page) => page.getByRole('button', { name: 'Plan work' }),
+        target: (page) => [page.locator('[role="dialog"]').filter({ hasText: 'Plan work' }), listbox(page)],
+        steps: async (page) => {
+            const task = await planWork(page);
+            await task.click();
+            await task.fill('a');
+            await page.locator('[data-oriel-select-option]').first().waitFor();
         },
     },
     {
