@@ -215,6 +215,8 @@ Write routes ask the related model's policy before they write, after the parent 
 | `dissociate` | `dissociate` | the user and the child |
 | `bulkDissociate` | `dissociateAny` | the user |
 
+A `ReplicateAction` in the manager's table asks `replicate` with the user and the child on its call route, since it has no route of its own.
+
 The parent and the child resolve through the parent first, so a row outside the relation never reaches the policy. `update` and `destroy` answer 404 for it, and `detach` and `dissociate` redirect without changing anything.
 
 A row route also honors what the row draws when a row action sends to it. Oriel then answers 403 when every such action is hidden or disabled for the row. The writes are update, delete, detach, dissociate, restore and force delete. That covers an action's own `hidden()`, `visible()` or `disabled()` closure and a group hidden for the row.
@@ -494,7 +496,7 @@ use Oriel\Oriel\Schema\Components\Table;
     }
 ```
 
-This refuses nothing on the server. The write routes stay open for the edit page, because they cannot tell which page asked. An action you build by hand is not hidden unless `table()` leaves it out.
+This refuses nothing on the server. The write routes stay open for the edit page, because they cannot tell which page asked. A preset you build by hand is hidden here, and a plain action is not unless `table()` leaves it out.
 
 To lock a manager everywhere, set `$readOnly` or override `isReadOnly()`:
 
@@ -555,6 +557,51 @@ class WorkItemsRelationManager extends RelationManager
 - `$pluralModelLabel` names the empty state ("No work items") and the bulk notifications ("Deleted 2 work items", singular for one). Without a declared label the empty state names the model label made plural ("No tasks") and the notifications count "records".
 - `$modelLabel` words the create action, such as "New work item", and the edit modal heading, such as "Edit work item". The create, attach and associate headings and the bulk headings name it in title case, such as "Create Work Item" and "Delete selected Work Items". It defaults to the lowercased headline of the relationship's singular, such as "work item".
 - `$recordLabel` is deprecated. It still words the actions and the empty state when `$modelLabel` is not declared, but never the notifications, so declare `$modelLabel` instead.
+
+## Drawing from a resource
+
+A manager can borrow a resource's form, infolist, table and labels with `$relatedResource`:
+
+```php app/Resources/RelationManagers/TasksRelationManager.php
+use App\Resources\TaskResource;
+use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+
+class TasksRelationManager extends RelationManager
+{
+    protected static ?string $relatedResource = TaskResource::class;
+}
+```
+
+- The manager draws `TaskResource::table()`, `form()` and `infolist()` and takes the resource's model labels. Your own `table()`, `form()` or `infolist()` on the manager replaces the resource's.
+- With no `$relationship` declared, the manager manages the resource's parent relationship, so `TaskResource` must name a `$parentResource`.
+- The resource's table is built over the manager's relation query, so the rows are the owner's rows only. A `query()` in the resource's table is not applied, and neither is the resource's `getEloquentQuery()`.
+- A `CreateAction`, `EditAction` or `ViewAction` you build by hand in `table()` with no `url()`, modal or work of its own links to the resource's `create`, `edit` or `view` page, when the resource declares that page. An action for another model keeps its own behavior. A resource nested under the owner's model gets the owner as its parent, so the link is `/projects/1/tasks/10/edit`.
+- The manager's own `createAction()`, `editAction()` and `viewAction()` factories still open their modals.
+
+## Placing a manager in a tab
+
+A manager draws its tab through `getTabComponent()`, which reads the manager's `$icon`, `$iconPosition`, `$badge`, `$badgeColor` and `$badgeTooltip`:
+
+```php app/Resources/RelationManagers/CommentsRelationManager.php
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+
+class CommentsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'comments';
+
+    protected static ?string $icon = 'message-square';
+
+    protected static ?string $badgeTooltip = 'Comments on this post';
+
+    public static function getBadge(Model $ownerRecord, string $pageClass): ?string
+    {
+        return (string) $ownerRecord->comments()->count();
+    }
+}
+```
+
+Each value has a `get` method that takes the owner record and the page class, so a badge can read the owner. Put the table in the tab yourself with `CommentsRelationManager::getTabComponent($post, static::class)->schema([CommentsRelationManager::getTable($post)])`. The badge is resolved when the page draws.
 
 ## Showing several tables on one page
 
@@ -699,7 +746,8 @@ The manager's routes and policy checks still apply to its actions. A write redir
 
 - To link a manager's rows to a nested resource's pages, add a row action with a `url()`.
 - A manager draws one relation inside a section or tab of a page. For a page dedicated to one relation, see [related records pages](/resources/sub-navigation#a-page-for-a-relationship).
-- The manager's presets have no replicate factory. `ReplicateAction::make()` in its table copies on the page's call route.
+- The manager's presets have no replicate factory. A `ReplicateAction::make()` in its table copies on the page's call route and asks the manager's `replicate` ability for the row.
+- A preset you build by hand in `table()`, such as `CreateAction::make()`, `DeleteAction::make()` or `ImportAction::make()`, is hidden when the manager is read only. A plain `Action::make()` is not, so hide it yourself with `isReadOnly()`.
 - The attach picker is a searchable select, not a modal table picker.
 
 ## Reference
@@ -711,7 +759,7 @@ The manager's routes and policy checks still apply to its actions. A write redir
 - `protected static string $relationship` Names the parent model's relationship method.
 - `protected static ?string $storeRequest = null` Form request that validates the create modal. Required unless `store` is left out.
 - `protected static ?string $updateRequest = null` Form request that validates the edit modal. Required unless `update` is left out.
-- `abstract public function table(Table $table): Table` Declares the table, already scoped to the relationship.
+- `public function table(Table $table): Table` Declares the table, already scoped to the relationship. Required unless a `$relatedResource` supplies one.
 - `public function form(Form $form): Form` Declares the create and edit modal fields. Optional.
 - `public static function getTable(Model $parent, bool $readOnly = false): Table` Builds the scoped, identified table for an owner, with the actions `table()` declares. The page draws it and every server check reads it.
 - `public static function getQueryStringIdentifier(): string` The table's query string identity and a region's name. Defaults to `getSlug()`.
@@ -719,6 +767,8 @@ The manager's routes and policy checks still apply to its actions. A write redir
 - `protected static bool $allowsDuplicates = false` Lets the same related record be attached more than once.
 - `protected static ?bool $isLazyLoaded = null` Set to `false` to draw the rows with the page.
 - `public static function isLazyLoaded(): bool` Whether the manager fetches its rows after the page draws.
+- `protected static ?string $relatedResource = null` The resource the manager draws its form, infolist, table and labels from.
+- `public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab` The manager's tab, with its icon, badge, badge color and tooltip.
 - `public function getTabs(): array` The tabs above the table, keyed by their URL value.
 - `public function getDefaultActiveTab(): string|int|null` The opening tab. Defaults to the first key.
 - `public static function getRelationshipName(): string` The relationship's name.

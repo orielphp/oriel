@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Resources\RelationManagers;
 
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -39,9 +40,12 @@ use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Routing\RouteShadowing;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\CreateAction;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\ExportAction;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\ForceDeleteAction;
@@ -49,6 +53,7 @@ use Oriel\Oriel\Schema\Components\ForceDeleteBulkAction;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\ImportAction;
 use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Components\ReplicateAction;
 use Oriel\Oriel\Schema\Components\RestoreAction;
 use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 use Oriel\Oriel\Schema\Components\Table;
@@ -56,6 +61,7 @@ use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\ViewAction;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
+use Oriel\Oriel\Schema\Enums\IconPosition;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\LikeTerm;
 use Oriel\Oriel\Schema\Support\OptionSearch;
@@ -144,6 +150,20 @@ abstract class RelationManager
      */
     protected static ?string $title = null;
 
+    /** v5's `$icon`, `$iconPosition`, `$badge`, `$badgeColor` and `$badgeTooltip`: what the manager's tab draws (`getTabComponent()`). */
+    protected static ?string $icon = null;
+
+    /** @var class-string<resource>|null */
+    protected static ?string $relatedResource = null;
+
+    protected static IconPosition|string $iconPosition = IconPosition::Before;
+
+    protected static ?string $badge = null;
+
+    protected static ?string $badgeColor = null;
+
+    protected static ?string $badgeTooltip = null;
+
     /** The related model's singular noun, as `Resource::$modelLabel` is to a resource. */
     protected static ?string $modelLabel = null;
 
@@ -189,6 +209,9 @@ abstract class RelationManager
 
     /** True while getTable(readOnly: true) runs table(), so the write factories hide, as on v5's view page. */
     private static bool $drawingReadOnly = false;
+
+    /** The presets v5's manager denies on a read only page (`RelationManager::getDefaultActionAuthorizationResponse()`). */
+    private const array READ_ONLY_PRESETS = [CreateAction::class, EditAction::class, DeleteAction::class, DeleteBulkAction::class, ForceDeleteAction::class, ForceDeleteBulkAction::class, RestoreAction::class, RestoreBulkAction::class, ReplicateAction::class, ImportAction::class];
 
     /**
      * Whether the picker's search folds case. Null follows v5's default, folding on PostgreSQL,
@@ -282,15 +305,41 @@ abstract class RelationManager
         }
     }
 
-    /** The child table. Receives a Table already scoped, identified, and named. */
-    abstract public function table(Table $table): Table;
+    /**
+     * The child table. Receives a Table already scoped, identified, and named. A manager naming a
+     * `$relatedResource` may leave it out: the resource's table() draws, over the manager's own
+     * relation query, which its `query()` must not replace (v5 applies `configureTable()`, and
+     * never the resource's `getEloquentQuery()`).
+     */
+    public function table(Table $table): Table
+    {
+        $resource = static::getRelatedResource() ?? throw new LogicException(sprintf('%s must declare table(), or name a $relatedResource that does.', static::class));
+        $query = $table->getQuery();
+
+        return $resource::table($table)->query($query ?? throw new LogicException('A relation manager table has no query.'));
+    }
+
+    /**
+     * v5's `$relatedResource`: the resource whose form(), infolist(), table() and labels this manager
+     * draws, so its `$relationship` may be left out too, read from the resource's parent relationship.
+     * A manager's own table(), form() and infolist() override the resource's. The manager's rows
+     * keep its own modal actions, where v5 links to the resource's pages.
+     *
+     * @return class-string<resource>|null
+     */
+    public static function getRelatedResource(): ?string
+    {
+        return static::$relatedResource;
+    }
 
     /**
      * The entries viewAction() shows, v5's infolist(). Empty by default.
      */
     public function infolist(Infolist $infolist): Infolist
     {
-        return $infolist;
+        $resource = static::getRelatedResource();
+
+        return $resource === null ? $infolist : $resource::infolist($infolist);
     }
 
     /**
@@ -316,7 +365,9 @@ abstract class RelationManager
 
     public function form(Form $form): Form
     {
-        return $form;
+        $resource = static::getRelatedResource();
+
+        return $resource === null ? $form : $resource::form($form);
     }
 
     /**
@@ -427,6 +478,10 @@ abstract class RelationManager
 
     public static function getRelationshipName(): string
     {
+        if ((! isset(static::$relationship) || static::$relationship === '') && static::getRelatedResource() !== null) {
+            return static::getRelatedResource()::getParentRelationshipName();
+        }
+
         if (! isset(static::$relationship) || static::$relationship === '') {
             throw new RuntimeException(sprintf(
                 '%s must declare a $relationship naming the parent method it manages.',
@@ -646,6 +701,8 @@ abstract class RelationManager
             }
 
             $table = $manager->table($table)->defaultRecordAction()->columnPreferenceOwner(static::class);
+            self::gatePresetActions($table, $parent, $readOnly);
+            self::linkRelatedResourcePages($table, $parent);
         } finally {
             self::$drawingReadOnly = false;
         }
@@ -1650,6 +1707,13 @@ abstract class RelationManager
         return static::$recordLabel ?? self::derivedModelLabel();
     }
 
+    private static function relatedLabel(string $method): ?string
+    {
+        $resource = static::getRelatedResource();
+
+        return $resource === null ? null : $resource::$method();
+    }
+
     private static function derivedModelLabel(): string
     {
         return Str::of(Str::singular(Str::headline(static::getRelationshipName())))
@@ -1688,6 +1752,88 @@ abstract class RelationManager
             || ($ability !== null && ! self::allowsMutation($parent, $ability));
 
         return $refused ? $action->hidden()->authorize(false) : $action;
+    }
+
+    /**
+     * v5 answers a preset a table() builds by hand with the manager's `isReadOnly()`, as its
+     * `getDefaultActionAuthorizationResponse()` does: denied read only, a ReplicateAction asking the
+     * `replicate` ability otherwise. A plain Action is not asked, as in v5. The call route asks the
+     * same channel, so a refused row is a 403 as well as a hidden button. An author's own
+     * authorize() replaces it.
+     */
+    private static function gatePresetActions(Table $table, Model $parent, bool $readOnly): void
+    {
+        $gate = static function (Action $action) use ($parent, $readOnly): void {
+            if (! array_any(self::READ_ONLY_PRESETS, static fn (string $preset): bool => $action instanceof $preset)) {
+                return;
+            }
+
+            $action->defaultAuthorizationUsing(static function (Action $action) use ($parent, $readOnly): ?Response {
+                if ($readOnly || static::isReadOnly()) {
+                    return Response::deny();
+                }
+
+                if (! $action instanceof ReplicateAction) {
+                    return null;
+                }
+
+                $record = $action->getRecord();
+
+                return self::allowsMutation($parent, 'replicate', $record instanceof Model ? $record : null) ? Response::allow() : Response::deny();
+            });
+        };
+
+        self::eachTableAction($table, $gate);
+    }
+
+    /** @param  Closure(Action): void  $callback */
+    private static function eachTableAction(Table $table, Closure $callback): void
+    {
+        foreach ($table->actionSearchChildren() as $child) {
+            $child instanceof ActionGroup ? $child->eachAction($callback) : ($child instanceof Action ? $callback($child) : null);
+        }
+    }
+
+    /**
+     * v5's `getDefaultActionUrl()` (`RelationManager.php:444-476`): with a `$relatedResource`, a
+     * CreateAction, EditAction or ViewAction with no url, modal or work of its own links to the
+     * resource's page of that name, where the resource declares one and the action's model is the
+     * resource's. A resource nested under the owner's model takes the owner as its parent.
+     */
+    private static function linkRelatedResourcePages(Table $table, Model $parent): void
+    {
+        $resource = static::getRelatedResource();
+
+        if ($resource === null) {
+            return;
+        }
+
+        $owner = $resource::isNested() && $resource::getParentResource()::getModel() === $parent::class
+            ? [$resource::getParentRouteParameterName() => $parent]
+            : [];
+
+        self::eachTableAction($table, static function (Action $action) use ($resource, $owner): void {
+            $page = match (true) {
+                $action instanceof CreateAction => 'create',
+                $action instanceof EditAction => 'edit',
+                $action instanceof ViewAction => 'view',
+                default => null,
+            };
+
+            if (
+                $page === null || ! $resource::hasPage($page)
+                || $action->hasUrl() || $action->opensModal()
+                // A create action's own callback is its preset's default, so only an edit or view action's marks work of the author's.
+                || (! $action instanceof CreateAction && ($action->hasCallback() || $action->postsToRoute()))
+                || ($action->getCustomModel() !== null && $action->getCustomModel() !== $resource::getModel())
+            ) {
+                return;
+            }
+
+            $action->url($page === 'create'
+                ? $resource::getUrl($page, $owner)
+                : static fn (Model $record): string => $resource::getUrl($page, [...$owner, 'record' => $record]));
+        });
     }
 
     /** @return Closure(?Model): bool */
@@ -1732,6 +1878,63 @@ abstract class RelationManager
         return Resource::titleCase(static::getPluralModelLabel());
     }
 
+    /**
+     * v5's tab for this manager on a page that holds it in tabs: the title, the icon and its
+     * position, the badge, its colour and its tooltip, each read with the owner and the page
+     * class. Oriel places a manager by hand, so the author puts the table in the tab:
+     * `getTabComponent($owner, static::class)->schema([static::getTable($owner)])`. The badge
+     * resolves when the page draws, where v5 may defer it.
+     */
+    public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
+    {
+        $tab = Tab::make(static::getTitle());
+
+        if (($badge = static::getBadge($ownerRecord, $pageClass)) !== null) {
+            $tab->badge($badge);
+        }
+
+        if (($color = static::getBadgeColor($ownerRecord, $pageClass)) !== null) {
+            $tab->badgeColor($color);
+        }
+
+        if (($tooltip = static::getBadgeTooltip($ownerRecord, $pageClass)) !== null) {
+            $tab->badgeTooltip($tooltip);
+        }
+
+        if (($icon = static::getIcon($ownerRecord, $pageClass)) !== null) {
+            $tab->icon($icon);
+        }
+
+        $position = static::getIconPosition($ownerRecord, $pageClass);
+
+        return $tab->iconPosition($position instanceof IconPosition ? $position->value : $position);
+    }
+
+    public static function getIcon(Model $ownerRecord, string $pageClass): ?string
+    {
+        return static::$icon;
+    }
+
+    public static function getIconPosition(Model $ownerRecord, string $pageClass): IconPosition|string
+    {
+        return static::$iconPosition;
+    }
+
+    public static function getBadge(Model $ownerRecord, string $pageClass): ?string
+    {
+        return static::$badge;
+    }
+
+    public static function getBadgeColor(Model $ownerRecord, string $pageClass): ?string
+    {
+        return static::$badgeColor;
+    }
+
+    public static function getBadgeTooltip(Model $ownerRecord, string $pageClass): ?string
+    {
+        return static::$badgeTooltip;
+    }
+
     /** The declared title, else the relationship's headline. */
     public static function getTitle(): string
     {
@@ -1744,12 +1947,12 @@ abstract class RelationManager
      */
     public static function getModelLabel(): string
     {
-        return static::$modelLabel ?? static::$recordLabel ?? self::derivedModelLabel();
+        return static::$modelLabel ?? static::$recordLabel ?? self::relatedLabel('getModelLabel') ?? self::derivedModelLabel();
     }
 
     public static function getPluralModelLabel(): string
     {
-        return static::$pluralModelLabel ?? Str::plural(static::getModelLabel());
+        return static::$pluralModelLabel ?? self::relatedLabel('getPluralModelLabel') ?? Str::plural(static::getModelLabel());
     }
 
     /**
