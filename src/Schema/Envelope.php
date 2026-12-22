@@ -208,6 +208,7 @@ final readonly class Envelope implements Arrayable, JsonSerializable
     {
         $bare = [];
         $named = [];
+        $pickers = [];
 
         foreach (self::propsOfType($schema, 'table') as $props) {
             $identifier = $props['queryStringIdentifier'] ?? null;
@@ -218,6 +219,17 @@ final readonly class Envelope implements Arrayable, JsonSerializable
                         'A table in content() declares the query string identity "%s", which is also the name of a region on this page. A region\'s table carries its region\'s name as its identity, so the two would share every table state key. Give this table another queryStringIdentifier().',
                         $identifier,
                     ));
+                }
+
+                // A repeater draws one picker table per row, all the same table: counted once.
+                if (str_ends_with($identifier, '_table_select')) {
+                    $copy = serialize($props);
+
+                    if (isset($pickers[$copy])) {
+                        continue;
+                    }
+
+                    $pickers[$copy] = true;
                 }
 
                 $named[$identifier] = ($named[$identifier] ?? 0) + 1;

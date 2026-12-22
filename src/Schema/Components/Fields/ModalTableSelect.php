@@ -78,6 +78,34 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     /** The page's deferral walk marks the table it finds, before a context may rebuild it; the rebuilt table keeps the mark. */
     private bool $tableWithheld = false;
 
+    /**
+     * Inside a repeater item or builder block: the list's name, the block's, and the keys the page
+     * was asked to load. Set on the item template's field, which every row clones.
+     *
+     * @var list<string>|null
+     */
+    private ?array $loadedItemTables = null;
+
+    private string $itemList = '';
+
+    private string $itemBlock = '';
+
+    /**
+     * One table serves every row: its id leaves the row out, so a row added in the browser asks for
+     * the same one, and it is withheld until the page is asked for that id.
+     *
+     * @internal
+     *
+     * @param  list<string>  $loaded
+     */
+    public function shareTableAcrossItems(string $list, string $block, array $loaded): void
+    {
+        $this->itemList = $list;
+        $this->itemBlock = $block;
+        $this->loadedItemTables = $loaded;
+        $this->selectAction = $this->table = null;
+    }
+
     /** A list of records: the table caps at maxItems(), and badges by default. */
     public function multiple(bool|Closure $condition = true): static
     {
@@ -110,6 +138,16 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
      * Under multiple() on a BelongsToMany: the table leaves out the records the form's record
      * already holds, so it offers only what to add. What it holds stays picked.
      */
+    /**
+     * Whether the table would differ from row to row, which one table for every item cannot hold.
+     *
+     * @internal
+     */
+    public function needsItsOwnTable(): bool
+    {
+        return $this->tableArguments instanceof Closure || $this->ignoresRelatedRecords !== false;
+    }
+
     public function ignoreRelatedRecords(bool|Closure $condition = true): static
     {
         $this->ignoresRelatedRecords = $condition;
@@ -377,7 +415,14 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         }
 
         $arguments = $this->evaluate($this->tableArguments);
-        $identifier = (string) preg_replace('/[^A-Za-z0-9_]/', '_', $this->nameOrEmpty()).'_table_select';
+        $name = $this->nameOrEmpty();
+
+        if ($this->itemList !== '') {
+            // The row's prefix, which the template's own name lacks and a clone's carries.
+            $name = $this->itemList.'.'.preg_replace('/^'.preg_quote($this->itemList, '/').'\.(\d+|\*)\.(data\.)?/', '', $name).($this->itemBlock === '' ? '' : '.'.$this->itemBlock);
+        }
+
+        $identifier = (string) preg_replace('/[^A-Za-z0-9_]/', '_', $name).'_table_select';
 
         $table = $configuration::configure(
             Table::make(str_replace('_', '-', $identifier))
@@ -407,7 +452,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             $table->query(($this->scopeQueryUsing)($table->getQuery()?->clone()));
         }
 
-        if ($this->tableWithheld) {
+        if ($this->tableWithheld || ($this->loadedItemTables !== null && ! in_array(str_replace('_', '-', $identifier), $this->loadedItemTables, true))) {
             $table->withhold();
         }
 

@@ -20,6 +20,8 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder as Builder_;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -683,15 +685,96 @@ it('refuses presentation the select action\'s trigger does not draw', function (
     'an icon button' => [fn (Action $action): Action => $action->icon('heroicon-o-magnifying-glass')->iconButton(), 'variant, icon'],
 ]);
 
-it('refuses a picker inside a repeater item, beside one on the page form or in a modal action schema', function (): void {
-    $repeater = mtsForm([Repeater::make('rows')->schema([mtsCategoryPicker()])]);
+/** A scoped picker without relationship(), the kind a repeater item or a builder block holds. */
+function mtsItemPicker(): ModalTableSelect
+{
+    return ModalTableSelect::make('category_id')
+        ->tableConfiguration(MtsQueriedCategoriesTable::class)
+        ->scopeQueryUsing(fn (Builder $query): Builder => $query->where('active', true));
+}
 
-    expect(fn () => $repeater->refuseDeferredItemAndStepContainers())->toThrow(LogicException::class, 'a repeater item');
+/**
+ * Every table node in the tree, by the order drawn.
+ *
+ * @return list<array<string, mixed>>
+ */
+function mtsTables(array $node): array
+{
+    if (($node['type'] ?? null) === 'table') {
+        return [$node];
+    }
 
-    Action::make('Assign')->action('/assign')->schema([ModalTableSelect::make('category_id')->tableConfiguration(MtsCategoriesTable::class)])->refuseDeferredContainersInSchema();
+    return array_merge([], ...array_values(array_map(mtsTables(...), array_filter($node, is_array(...)))));
+}
 
+/** @return list<array<string, mixed>> the tables of a page's envelope, loaded the keys named */
+function mtsPageTables(Closure $content, ?string $loaded = null): array
+{
+    $page = new class($content) extends Page
+    {
+        public function __construct(private Closure $build) {}
+
+        protected function content(): array
+        {
+            return ($this->build)();
+        }
+    };
+
+    $server = ['HTTP_X_INERTIA' => 'true'];
+
+    if ($loaded !== null) {
+        $server += ['HTTP_X_INERTIA_PARTIAL_DATA' => 'envelope', 'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'OrielPage', 'HTTP_X_ORIEL_LOADED' => $loaded];
+    }
+
+    $request = Request::create('/', 'GET', server: $server);
+    app()->instance('request', $request);
+
+    return mtsTables(invokePage($page, $request)['props']['envelope']);
+}
+
+dataset('mts item containers', [
+    'a repeater' => [fn (): array => [mtsForm([Repeater::make('lines')->schema([mtsItemPicker()])])], 'lines-category-id-table-select'],
+    'a builder block' => [fn (): array => [mtsForm([Builder_::make('content')->blocks([Block::make('line')->schema([mtsItemPicker()])])])->fill(['content' => [['type' => 'line', 'data' => []]]])], 'content-category-id-line-table-select'],
+    'a repeater in an action modal' => [fn (): array => [Action::make('Assign')->key('assign')->action('/assign')->schema([Repeater::make('lines')->schema([mtsItemPicker()])])], 'lines-category-id-table-select'],
+]);
+
+it('withholds every item\'s picker table under one id, and serves them all when it is named loaded', function (Closure $content, string $key): void {
+    $first = mtsPageTables($content);
+
+    expect($first)->not->toBeEmpty();
+
+    foreach ($first as $table) {
+        expect($table['props']['id'])->toBe($key)
+            ->and($table['props']['withheld'] ?? null)->toBe('load')
+            ->and($table['props'])->not->toHaveKey('rows');
+    }
+
+    foreach (mtsPageTables($content, $key) as $table) {
+        expect(array_column($table['props']['rows'], '_key'))->toBe(['1', '2']);
+    }
+})->with('mts item containers');
+
+it('keys two lists\' pickers apart, though the fields share a name', function (): void {
+    $tables = mtsPageTables(fn (): array => [mtsForm([Repeater::make('lines')->schema([mtsItemPicker()]), Repeater::make('extras')->schema([mtsItemPicker()])])]);
+
+    expect(array_unique(array_map(fn (array $table): string => $table['props']['id'], $tables)))->toBe([0 => 'lines-category-id-table-select', 2 => 'extras-category-id-table-select']);
+});
+
+it('refuses a key the scope leaves out, on the row that holds it, beside one it offers', function (): void {
+    $form = fn (): Form => mtsForm([Repeater::make('lines')->schema([mtsItemPicker()])]);
+
+    expect(mtsValidates($form(), ['lines' => [['category_id' => 1]]]))->toBeTrue()
+        ->and(mtsValidates($form(), ['lines' => [['category_id' => 1], ['category_id' => 3]]]))->toBeFalse();
+});
+
+it('refuses what one table for every item cannot hold, beside what it can', function (): void {
+    $refused = fn (ModalTableSelect $picker): Closure => fn () => mtsForm([Repeater::make('rows')->schema([$picker])])->refuseDeferredItemAndStepContainers();
+
+    expect($refused(mtsItemPicker()->tableArguments(fn (): array => [])))->toThrow(LogicException::class, 'every item shares one table')
+        ->and($refused(ModalTableSelect::make('tags')->multiple()->ignoreRelatedRecords()->tableConfiguration(MtsCategoriesTable::class)))->toThrow(LogicException::class, 'every item shares one table');
+
+    $refused(mtsItemPicker()->tableArguments(['a' => 1]))();
     mtsForm([mtsCategoryPicker(), TextInput::make('title')])->refuseDeferredItemAndStepContainers();
-    expect(true)->toBeTrue();
 });
 
 it('refuses a picker saving through its relation inside a relation container, beside one riding its attributes', function (): void {

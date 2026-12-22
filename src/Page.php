@@ -48,6 +48,7 @@ use Oriel\Oriel\Routing\PageRoutes;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\CreateAction;
 use Oriel\Oriel\Schema\Components\DeleteAction;
@@ -2526,11 +2527,12 @@ abstract class Page implements HasMiddleware
 
         $request = $this->requestInstance;
 
-        if ($request === null || ($deferred === [] && $lazyBadges === [])) {
+        if ($request === null) {
             return;
         }
 
         $loaded = $this->loadedKeys($request);
+        self::shareItemPickerTables($components, $loaded);
 
         foreach ($deferred as $key => $node) {
             if (! in_array($key, $loaded, true)) {
@@ -2544,6 +2546,41 @@ abstract class Page implements HasMiddleware
 
             if ($key !== null && ! in_array('badge:'.$key, $loaded, true)) {
                 $tab->withholdBadge();
+            }
+        }
+    }
+
+    /**
+     * A picker in a repeater item or builder block is not one component but a row's clone, so its
+     * template field is told the loaded set and every clone, drawn later, answers to it. An action's
+     * modal schema is walked too, a table's own actions included.
+     *
+     * @param  array<Component>  $components
+     * @param  list<string>  $loaded
+     */
+    private static function shareItemPickerTables(array $components, array $loaded): void
+    {
+        foreach ($components as $component) {
+            foreach ($component->subtreeComponents() as $descendant) {
+                if ($descendant instanceof Table) {
+                    self::shareItemPickerTables($descendant->actionSearchChildren(), $loaded);
+                }
+
+                if (! $descendant instanceof Repeater && ! $descendant instanceof Builder) {
+                    continue;
+                }
+
+                $templates = $descendant instanceof Builder
+                    ? $descendant->itemTemplateComponents()
+                    : [$descendant];
+
+                foreach ($templates as $template) {
+                    foreach ($template->reactiveComponents() as $member) {
+                        if ($member instanceof ModalTableSelect) {
+                            $member->shareTableAcrossItems((string) $descendant->getName(), $template instanceof Block ? $template->blockType() : '', $loaded);
+                        }
+                    }
+                }
             }
         }
     }
