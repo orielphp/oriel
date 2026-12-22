@@ -212,7 +212,12 @@ $form->saveRelationships($task, $validated);
 
 ## Limitations
 
-The field works on a page form, inside layout containers and inside a [relationship container](/forms/relationships), where it names a field of the related record. It throws in an action's modal, a repeater item, a builder block, a select's option form or a deferred container or region. The table loads on the page's own requests, and those redraw neither a modal nor a row.
+The field works on a page form, inside layout containers and inside a [relationship container](/forms/relationships), where it names a field of the related record. It also works in an [action's modal](/actions/modals). The picker opens over the modal, Escape closes the picker first and the modal on the next press, and choosing a record fills the field the action submits. It throws in a repeater item, a builder block, a select's option form or a deferred container or region. The table loads on the page's own requests, and those redraw no row.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/modal-table-select/in-action.png" alt="A slide-over table of projects opened over an Assign a project dialog whose Project field is still empty" />
+  <img className="hidden dark:block" src="/images/forms/modal-table-select/in-action-dark.png" alt="A slide-over table of projects opened over an Assign a project dialog whose Project field is still empty" />
+</Frame>
 
 A relationship picker's name must not contain a dot. Use the relation's foreign key, or the relation's own name. The field refuses a `MorphTo` relationship and a nested relationship name such as `category.parent`. Oriel has no separate table select component, so `tableSelect()` throws. The table settings are this field's own.
 

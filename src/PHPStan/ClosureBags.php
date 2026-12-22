@@ -263,7 +263,7 @@ final class ClosureBags
         Entry::class => ['cellState'],
         Field::class => ['resolveItemStateUsing'],
         LayoutComponent::class => ['configureUsing'],
-        ModalTableSelect::class => ['tableSelect'],
+        ModalTableSelect::class => ['scopeQueryUsing', 'tableSelect'],
         Summarizer::class => ['configureUsing'],
         Table::class => ['columnManagerTriggerAction', 'exportUrlUsing', 'filtersApplyAction', 'filtersFormMaxHeight', 'filtersFormSchema', 'filtersRemoveAllAction', 'filtersResetAction', 'filtersTriggerAction', 'importUrlUsing', 'modifyUngroupedRecordActionsUsing', 'recordLabelUsing', 'reorderPivot'],
     ];

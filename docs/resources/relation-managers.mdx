@@ -748,7 +748,6 @@ The manager's routes and policy checks still apply to its actions. A write redir
 - A manager draws one relation inside a section or tab of a page. For a page dedicated to one relation, see [related records pages](/resources/sub-navigation#a-page-for-a-relationship).
 - The manager's presets have no replicate factory. A `ReplicateAction::make()` in its table copies on the page's call route and asks the manager's `replicate` ability for the row.
 - A preset you build by hand in `table()`, such as `CreateAction::make()`, `DeleteAction::make()` or `ImportAction::make()`, is hidden when the manager is read only. A plain `Action::make()` is not, so hide it yourself with `isReadOnly()`.
-- The attach picker is a searchable select, not a modal table picker.
 
 ## Reference
 

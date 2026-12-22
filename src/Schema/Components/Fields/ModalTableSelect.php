@@ -48,6 +48,8 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
 
     private ?Closure $modifySelectActionUsing = null;
 
+    private ?Closure $scopeQueryUsing = null;
+
     private ?Closure $getOptionLabelUsing = null;
 
     private ?Closure $getOptionLabelsUsing = null;
@@ -150,6 +152,21 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     public function tableArguments(array|Closure $arguments): static
     {
         $this->tableArguments = $arguments;
+
+        return $this;
+    }
+
+    /**
+     * Oriel only. Narrows a picker that names no relationship: the closure gets the configured
+     * table's query (null when the configuration sets none) and returns it scoped, and the table,
+     * the label lookup and the validation all read the scoped query. The relation manager's attach
+     * picker is the author of this seam.
+     *
+     * @param  Closure(Builder<covariant Model>|null): Builder<covariant Model>  $callback
+     */
+    public function scopeQueryUsing(Closure $callback): static
+    {
+        $this->scopeQueryUsing = $callback;
 
         return $this;
     }
@@ -386,6 +403,10 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             }
         }
 
+        if ($relation === null && $this->scopeQueryUsing !== null) {
+            $table->query(($this->scopeQueryUsing)($table->getQuery()?->clone()));
+        }
+
         if ($this->tableWithheld) {
             $table->withhold();
         }
@@ -404,7 +425,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             ->maxSelectableRecords(is_int($cap) ? $cap : null)
             ->deselectAllRecordsWhenFiltered(false)
             ->deferLoading()
-            ->recordLabelUsing(fn (Model $record): ?string => $this->optionLabelFromRecord($record))
+            ->recordLabelUsing(fn (Model $record): ?string => $this->rowLabel($record))
             ->forModalTableSelect($this->nameOrEmpty());
     }
 
@@ -644,6 +665,29 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         if ($unsupported !== []) {
             throw new LogicException(sprintf('The select action of the modal table select "%s" sets %s, which its slide-over does not draw.', $this->nameOrEmpty(), implode(', ', $unsupported)));
         }
+    }
+
+    /**
+     * A picked row's label: the record's own, or, for a picker with no relationship that names a
+     * label callback for the value, that callback's answer for the row's key.
+     */
+    private function rowLabel(Model $record): ?string
+    {
+        $key = $record->getAttribute($this->keyColumn());
+        $multiple = (bool) $this->evaluate($this->isMultiple);
+        $callback = $multiple ? $this->getOptionLabelsUsing : $this->getOptionLabelUsing;
+
+        if ($this->relationshipName !== null || $callback === null || (! is_string($key) && ! is_int($key))) {
+            return $this->optionLabelFromRecord($record);
+        }
+
+        $label = $this->evaluate($callback, $multiple ? ['values' => [$key]] : ['value' => $key]);
+
+        if ($multiple) {
+            $label = is_array($label) ? ($label[$key] ?? null) : null;
+        }
+
+        return is_scalar($label) ? (string) $label : null;
     }
 
     private function isBuildable(): bool

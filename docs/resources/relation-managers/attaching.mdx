@@ -194,6 +194,26 @@ class ProjectLabelsRelationManager extends RelationManager
 
 The preloaded list is the same one the options route serves. The exclusion of attached records and your `modifyRecordSelectOptionsQuery()` scope apply to it, and `getPickerOptionsLimit()` caps it. A longer list costs only a scroll, because Oriel works out what the picker accepts on submit again from the scope.
 
+### Picking from a table
+
+When the picker needs columns, filters or a sort to find the right record, name a table class in `$recordSelectTable`. The attach and associate forms then draw a [modal table select](/forms/modal-table-select) over it, in a slide-over:
+
+```php app/Resources/RelationManagers/CollaboratorsRelationManager.php
+use App\Tables\UsersPickerTable;
+use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+
+class CollaboratorsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'collaborators';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $recordSelectTable = UsersPickerTable::class;
+}
+```
+
+The class has a static `configure(Table $table): Table`, usually the related resource's own table. The table lists the related model, leaves out the records already attached and applies your `modifyRecordSelectOptionsQuery()` scope. A table that sets its own `query()` is narrowed the same way. Oriel still works out what the form accepts on submit again, so the table is a convenience and never the check. `multiple: true` works as it does for the select.
+
 ### Attaching several records at once
 
 If you would like the picker to accept several records, pass `multiple: true`. All of them receive the same pivot values:
@@ -388,6 +408,7 @@ A manager marked read-only hides all of these actions and answers 403 on their r
 - `protected static ?string $recordTitleAttribute = null` The attribute that labels a record and, by default, the one searched.
 - `protected static ?array $recordSelectSearchColumns = null` The columns the picker searches. Dot paths are allowed.
 - `protected static bool $preloadRecordSelect = false` Sends the picker's options with the modal.
+- `protected static ?string $recordSelectTable = null` A table class that turns the picker into a modal table select.
 - `protected static ?bool $forceSearchCaseInsensitive = null` Forces the picker's search to ignore case, or to respect it.
 - `public static function modifyRecordSelectOptionsQuery(Builder $query, string $search): Builder` Scopes what the picker lists and what a submit accepts.
 - `public static function modifyPickerQuery(Builder $query, string $search): Builder` Deprecated name of the same hook, still honored when overridden.

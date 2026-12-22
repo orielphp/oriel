@@ -1206,6 +1206,19 @@ class Action extends Component
         return $this;
     }
 
+    /**
+     * Gives the fields of a modal that has no form around it the context a form would, so a
+     * ModalTableSelect builds the table the page's deferral walk registers.
+     *
+     * @internal
+     */
+    public function giveModalFieldsContext(): void
+    {
+        foreach ($this->componentChildren() as $child) {
+            $child->applyReactiveContext(ReactiveContext::recordOnly($this->record));
+        }
+    }
+
     /** The async select its modal draws by that name, unless the action or the field is hidden or disabled. */
     public function findAsyncSelect(string $name): ?Select
     {
@@ -2129,12 +2142,6 @@ class Action extends Component
     {
         foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $component) {
             $component->refuseDeferredContainers('a modal action schema', includeSelf: true);
-
-            foreach ($component->subtreeComponents() as $descendant) {
-                if ($descendant instanceof ModalTableSelect) {
-                    throw new LogicException(sprintf('The modal table select "%s" sits in a modal action schema. Its table loads on the page\'s own requests, which do not redraw an open modal, so it is supported on a page form only.', $descendant->getName()));
-                }
-            }
         }
     }
 

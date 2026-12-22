@@ -1710,6 +1710,19 @@ const shots = [
         },
     },
     {
+        file: 'forms/modal-table-select/in-action',
+        path: '/oriel-table-select',
+        anchor: (page) => page.getByRole('button', { name: 'Assign a project' }),
+        target: (page) => [page.locator('[role="dialog"]').filter({ hasText: 'Assign a project' }), page.locator('[data-oriel-table-select-modal]')],
+        steps: async (page) => {
+            await page.getByRole('button', { name: 'Assign a project' }).click();
+            await page.locator('[role="dialog"] [data-oriel-table-select-trigger]').first().click();
+            await page.locator('[data-oriel-table-select-modal] [data-slot="table-body"] > [data-slot="table-row"]').first().waitFor();
+            await page.waitForLoadState('networkidle');
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
         file: 'forms/modal-table-select/multiple',
         path: '/oriel-table-select',
         target: (page) => page.locator('[data-oriel-table-select="collaborators"]'),

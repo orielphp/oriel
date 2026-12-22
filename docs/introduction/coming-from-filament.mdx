@@ -42,7 +42,7 @@ Each group below names what to do instead.
 - **Echo setup.** `broadcast()` and `isEventDispatched` are built, but Oriel does not create Laravel Echo for you. There is no `broadcasting.echo` block to publish, so you create Echo and authorize the private channel yourself. See [receiving notifications in real time](/notifications/database#receiving-notifications-in-real-time).
 - **A code editor field.** There is no `CodeEditor`. Use a textarea to edit code. A code entry shows highlighted code read only.
 - **Deferral inside a repeater item.** The whole [repeater](/forms/repeater) can defer, and an item that asks to defer is refused.
-- **A modal table select in a modal.** [`ModalTableSelect`](/forms/modal-table-select) does not work inside a modal, a repeater item or a builder block. Use a searchable relationship select there.
+- **A modal table select in a repeater item or builder block.** [`ModalTableSelect`](/forms/modal-table-select) works on a page form and in an action's modal, but not inside a repeater item or a builder block. Use a searchable relationship select there.
 - **Parts of relation managers.** See [relation managers](/resources/relation-managers) for each missing member.
 - **Some extra attribute setters.** See [extra attributes](/advanced/extra-attributes) for the ones that are refused.
 

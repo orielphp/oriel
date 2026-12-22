@@ -22,6 +22,7 @@ use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
@@ -289,6 +290,24 @@ class PreloadedTagsRelationManager extends RelationManager
     protected static bool $preloadRecordSelect = true;
 
     public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')]);
+    }
+}
+
+class ScopedTableSelectTagsRelationManager extends ScopedTagsRelationManager
+{
+    protected static ?string $recordSelectTable = RmTagPickerTable::class;
+}
+
+class TableSelectTagsRelationManager extends PreloadedTagsRelationManager
+{
+    protected static ?string $recordSelectTable = RmTagPickerTable::class;
+}
+
+final class RmTagPickerTable
+{
+    public static function configure(Table $table): Table
     {
         return $table->columns([TextColumn::make('name')]);
     }
@@ -1523,4 +1542,21 @@ it('pages a duplicates manager\'s group keys past the first thousand pivot rows'
     expect($groups[0]['key'])->toBe('Alpha')
         ->and($groups[0]['keys'])->toHaveCount(1006)
         ->and($groups[0]['keys'])->toBe(DB::table('rm_project_tag')->orderBy('id')->pluck('id')->map(fn (int $id): string => (string) $id)->all());
+});
+
+it('draws the attach picker as a modal table select over the configured table, without what is attached', function () {
+    RmProject::find(1)->tags()->attach(100, ['role' => 'primary']);
+    TableSelectTagsRelationManager::routes(RmProjectResource::class);
+
+    $picker = TableSelectTagsRelationManager::recordSelect(RmProjectResource::class, RmProject::find(1));
+
+    expect($picker)->toBeInstanceOf(ModalTableSelect::class)
+        ->and($picker->getTable()->getQuery()?->pluck('name')->all())->toBe(['Beta', 'Gamma'])
+        ->and(TagsRelationManager::recordSelect(RmProjectResource::class, RmProject::find(1)))->not->toBeInstanceOf(ModalTableSelect::class);
+});
+
+it('keeps the picker scope on a table select picker', function () {
+    $picker = ScopedTableSelectTagsRelationManager::recordSelect(RmProjectResource::class, RmProject::find(1));
+
+    expect($picker->getTable()->getQuery()?->pluck('name')->all())->toBe(['Alpha', 'Beta']);
 });

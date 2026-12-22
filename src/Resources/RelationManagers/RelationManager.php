@@ -47,6 +47,7 @@ use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\DeleteBulkAction;
 use Oriel\Oriel\Schema\Components\EditAction;
 use Oriel\Oriel\Schema\Components\ExportAction;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\ForceDeleteAction;
 use Oriel\Oriel\Schema\Components\ForceDeleteBulkAction;
@@ -179,6 +180,15 @@ abstract class RelationManager
      * and the scope, so the lever lives here.
      */
     protected static bool $preloadRecordSelect = false;
+
+    /**
+     * A class with a static `configure(Table $table): Table`, usually the related resource's table.
+     * When set, the attach and associate pickers are a modal table select over it, as v5's
+     * `AttachAction::tableSelect()`, narrowed to what may be attached.
+     *
+     * @var class-string|null
+     */
+    protected static ?string $recordSelectTable = null;
 
     /**
      * The columns the picker's search ORs across. Null takes `$recordTitleAttribute`, v5's own
@@ -1035,17 +1045,7 @@ abstract class RelationManager
         $title = static::getRecordTitleAttribute();
         $related = $relation->getRelated();
 
-        $query = $related->newQuery();
-
-        if (! ($relation instanceof BelongsToMany && static::allowsDuplicates())) {
-            // A subquery over the relation, scoped to the columns that identify the related
-            // record. Legal even for a self-referencing relation, because the
-            // inner FROM shadows the outer one.
-            $query->whereNotIn(
-                $related->getQualifiedKeyName(),
-                $relation->getQuery()->select(static::relatedKeyColumn($relation))->getQuery(),
-            );
-        }
+        $query = self::withoutAttached($related->newQuery(), $relation);
 
         // The shared compiler escapes LIKE and qualifies the columns, which matter beside the
         // subquery above; the declared columns OR across it.
@@ -1072,6 +1072,26 @@ abstract class RelationManager
             ->all();
 
         return $pairs;
+    }
+
+    /**
+     * @param  Builder<covariant Model>  $query
+     * @param  HasMany<Model, Model>|MorphMany<Model, Model>|BelongsToMany<Model, Model>  $relation
+     * @return Builder<covariant Model>
+     */
+    private static function withoutAttached(Builder $query, HasMany|MorphMany|BelongsToMany $relation): Builder
+    {
+        if (! ($relation instanceof BelongsToMany && static::allowsDuplicates())) {
+            // A subquery over the relation, scoped to the columns that identify the related
+            // record. Legal even for a self-referencing relation, because the
+            // inner FROM shadows the outer one.
+            $query->whereNotIn(
+                $relation->getRelated()->getQualifiedKeyName(),
+                $relation->getQuery()->select(static::relatedKeyColumn($relation))->getQuery(),
+            );
+        }
+
+        return $query;
     }
 
     /**
@@ -1981,9 +2001,25 @@ abstract class RelationManager
      *
      * @param  class-string<resource>  $resource
      */
-    public static function recordSelect(string $resource, Model $parent, bool $multiple = false): Select
+    public static function recordSelect(string $resource, Model $parent, bool $multiple = false): Select|ModalTableSelect
     {
-        $isPivot = static::getRelationship($parent) instanceof BelongsToMany;
+        $relation = static::getRelationship($parent);
+        $isPivot = $relation instanceof BelongsToMany;
+
+        if (static::$recordSelectTable !== null) {
+            if (! $relation instanceof HasMany && ! $relation instanceof MorphMany && ! $isPivot) {
+                throw new InvalidArgumentException(sprintf('%s sets $recordSelectTable on a relationship that attaches nothing.', static::class));
+            }
+
+            // The accepted set is re-derived at the write through pickableQuery(), so this scope
+            // only keeps the table from offering what the write would drop.
+            return ModalTableSelect::make('recordId')
+                ->label(static::chrome('resources.record'))
+                ->multiple($multiple)
+                ->tableConfiguration(static::$recordSelectTable)
+                ->getOptionLabelFromRecordUsing(static fn (Model $record): mixed => $record->getAttribute(static::getRecordTitleAttribute()))
+                ->scopeQueryUsing(static fn (?Builder $query): Builder => static::modifyRecordSelectOptionsQuery(self::withoutAttached($query ?? $relation->getRelated()->newQuery(), $relation), ''));
+        }
 
         $select = Select::make('recordId')
             ->label(static::chrome('resources.record'))

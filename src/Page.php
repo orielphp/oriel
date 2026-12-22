@@ -2453,6 +2453,15 @@ abstract class Page implements HasMiddleware
         $deferred = [];
         $insideAction = [];
 
+        // A picker in an action's modal builds its table once it has a context, which no form around it gives, so the walk below finds that table.
+        foreach ($components as $component) {
+            foreach ($component->subtreeComponents() as $descendant) {
+                if ($descendant instanceof Action) {
+                    $descendant->giveModalFieldsContext();
+                }
+            }
+        }
+
         foreach ($components as $component) {
             foreach ($component->subtreeComponents() as $descendant) {
                 // Document order puts a form or an action before everything inside it. Their
@@ -2509,6 +2518,7 @@ abstract class Page implements HasMiddleware
                 $node->withhold();
             }
         }
+
     }
 
     /**

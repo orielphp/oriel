@@ -11,6 +11,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\ExportAction;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\ImportAction;
 use Oriel\Oriel\Schema\Components\Table;
@@ -58,7 +59,7 @@ final readonly class OwnedRelationManager
         return $this->manager::redirectAfterMutation($this->resource, $this->owner);
     }
 
-    public function recordSelect(bool $multiple = false): Select
+    public function recordSelect(bool $multiple = false): Select|ModalTableSelect
     {
         return $this->manager::recordSelect($this->resource, $this->owner, $multiple);
     }
