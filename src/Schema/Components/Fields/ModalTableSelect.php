@@ -362,7 +362,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     /** @internal */
     public function noRouteMessage(): string
     {
-        return sprintf('The modal table select "%s" asks for its table with the form\'s state, and this page has no options route to ask: register it with Page::route(), and keep the picker out of an option form that is itself inside a repeater item or builder block.', $this->nameOrEmpty());
+        return sprintf('The modal table select "%s" asks for its table with the form\'s state, and this page has no options route to ask: register it with Page::route().', $this->nameOrEmpty());
     }
 
     /** The select action, built with its table once model context is known. */

@@ -147,9 +147,17 @@ trait FindsSelectFields
         }
 
         $optionForm = $this->optionFormPickers($components);
+        $pickers = $this->pickersIn($components);
         $named = [];
 
-        foreach ($this->pickersIn($components) as $picker) {
+        // Those of a row select's option form are not among the pickers outside every list.
+        foreach ($optionForm as $picker) {
+            if (! in_array($picker, $pickers, true)) {
+                $pickers[] = $picker;
+            }
+        }
+
+        foreach ($pickers as $picker) {
             if (! $picker->needsItsOwnTable() && ! in_array($picker, $optionForm, true)) {
                 continue;
             }
@@ -262,10 +270,17 @@ trait FindsSelectFields
         if (str_starts_with($name, '@')) {
             $name = substr($name, 1);
 
+            $optionForm = $this->optionFormPickers($components);
             $found = $this->postedPickerNamed($components, $name);
 
-            if ($found !== null && ($found->needsItsOwnTable() || in_array($found, $this->optionFormPickers($components), true))) {
+            if ($found !== null && ($found->needsItsOwnTable() || in_array($found, $optionForm, true))) {
                 return $found;
+            }
+
+            $inOptionForm = array_find($optionForm, static fn (ModalTableSelect $picker): bool => $picker->propValue('name') === $name);
+
+            if ($inOptionForm !== null) {
+                return $inOptionForm;
             }
 
             return $this->answerableInItem($components, $name, fn (array $row): ?ModalTableSelect => $this->postedPickerNamed($row, $name));
@@ -305,7 +320,8 @@ trait FindsSelectFields
     {
         $pickers = [];
 
-        foreach ($this->selectFieldsIn($components) as $select) {
+        // A row's select keeps its option form too, which reads that form's state and no row's.
+        foreach ([...$this->selectFieldsIn($components), ...array_column($this->itemFieldsIn($components)[0], 0)] as $select) {
             array_push($pickers, ...$this->pickersIn([$select]));
         }
 

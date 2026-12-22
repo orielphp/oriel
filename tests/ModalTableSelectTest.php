@@ -1101,3 +1101,11 @@ it('resolves a relationship select in a plain repeater or builder on the form\'s
     'a repeater' => [fn (Select $select): Repeater => Repeater::make('rows')->schema([$select]), fn (int $id): array => ['category_id' => $id]],
     'a builder block' => [fn (Select $select): Builder_ => Builder_::make('rows')->blocks([Block::make('row')->schema([$select])]), fn (int $id): array => ['type' => 'row', 'data' => ['category_id' => $id]]],
 ]);
+
+it('serves a picker in the option form of a row\'s select, by name and under that form\'s state', function (): void {
+    $select = Select::make('other')->options(['a' => 'A'])->createOptionForm([TextInput::make('code'), mtsRowPicker()])->createOptionUrl('/o');
+    [$pickers, $tables] = mtsPickPage(fn (): array => [mtsForm([Repeater::make('lines')->schema([$select])])]);
+
+    expect($tables)->toBe([])->and($pickers)->not->toBeEmpty()
+        ->and(mtsRowKeys(mtsAsk('category_id', ['code' => 'BIO'])))->toBe(['2']);
+});
