@@ -601,7 +601,7 @@ class CommentsRelationManager extends RelationManager
 }
 ```
 
-Each value has a `get` method that takes the owner record and the page class, so a badge can read the owner. Put the table in the tab yourself with `CommentsRelationManager::getTabComponent($post, static::class)->schema([CommentsRelationManager::getTable($post)])`. The badge is resolved when the page draws.
+Each value has a `get` method that takes the owner record and the page class, so a badge can read the owner. Put the table in the tab yourself with `CommentsRelationManager::getTabComponent($post, static::class)->schema([CommentsRelationManager::getTable($post)])`. The badge is resolved when the page draws. Set `protected static bool $isBadgeLazyLoaded = true` to count it after the page has drawn instead, with a spinner in its place until it arrives. `isBadgeLazyLoaded()` takes the owner record and the page class, like the other methods.
 
 ## Showing several tables on one page
 

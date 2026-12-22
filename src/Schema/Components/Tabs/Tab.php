@@ -45,6 +45,8 @@ final class Tab extends Component implements DefersLoading
 
     private bool|Closure $isBadgeLazyLoaded = false;
 
+    private bool $isBadgeWithheld = false;
+
     #[\Override]
     public static function make(?string $label = null): static
     {
@@ -141,7 +143,10 @@ final class Tab extends Component implements DefersLoading
         return $this;
     }
 
-    /** The badge is asked once the page has drawn, through the page's tab badges endpoint. */
+    /**
+     * The badge is asked once the page has drawn: a table's tab through the table's tab badges
+     * endpoint, a layout tab through the page's deferred follow-up, naming `badge:{key}`.
+     */
     public function lazyLoadedBadge(bool|Closure $condition = true): static
     {
         $this->isBadgeLazyLoaded = $condition;
@@ -153,6 +158,16 @@ final class Tab extends Component implements DefersLoading
     public function deferBadge(bool|Closure $condition = true): static
     {
         return $this->lazyLoadedBadge($condition);
+    }
+
+    /**
+     * Leaves a layout tab's badge out of this response. Framework-internal: called by `Page`.
+     *
+     * @internal
+     */
+    public function withholdBadge(): void
+    {
+        $this->isBadgeWithheld = isset($this->badge['label']);
     }
 
     /** @internal */
@@ -199,12 +214,11 @@ final class Tab extends Component implements DefersLoading
         $method = match (true) {
             $this->modifyQueryUsing !== null => 'query()',
             $this->excludeQueryWhenResolvingRecord !== false => 'excludeQueryWhenResolvingRecord()',
-            $this->isBadgeLazyLoaded !== false => 'lazyLoadedBadge()',
             default => null,
         };
 
         if ($method !== null) {
-            throw new LogicException(sprintf('The tab "%s" calls %s inside a Tabs layout, which has no query to narrow and no badge endpoint: only a table\'s tabs() reads it. Hand the tab to a table, or drop %s.', $this->labelText(), $method, $method));
+            throw new LogicException(sprintf('The tab "%s" calls %s inside a Tabs layout, which has no query to narrow: only a table\'s tabs() reads it. Hand the tab to a table, or drop %s.', $this->labelText(), $method, $method));
         }
     }
 
@@ -244,6 +258,10 @@ final class Tab extends Component implements DefersLoading
     protected function resolveProps(): array
     {
         $props = $this->withInheritedColumns(parent::resolveProps());
+
+        if ($this->isBadgeWithheld) {
+            return [...$props, 'badgeWithheld' => true];
+        }
 
         $badge = $this->resolvedBadge(null);
 

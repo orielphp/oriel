@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_282 rows: 200 full, 4 partial, 1 missing, 16 rejected, 34 settled, 27 oriel-only._
+_282 rows: 201 full, 3 partial, 1 missing, 16 rejected, 34 settled, 27 oriel-only._
 
 ## How to read the numbers
 
@@ -98,11 +98,11 @@ _17 rows: 11 full, 0 partial, 0 missing, 1 rejected, 1 settled, 4 oriel-only._
 
 ## Pages and panels
 
-_35 rows: 21 full, 1 partial, 0 missing, 5 rejected, 5 settled, 3 oriel-only._
+_35 rows: 22 full, 0 partial, 0 missing, 5 rejected, 5 settled, 3 oriel-only._
 
 **Whole.** The Page primitive with v5's `canAccess()` asked on every endpoint, Resources building List/Create/View/Edit from one class with v5's header and widget hooks (opt in on any Page), RelationManagers with pivot data, the associate family and create, edit and delete factories over `form()`, Oriel's own actions left out where the route's policy would refuse, global search as a manifest plus a controller, widgets as two node types over composition, per region partial reloads with deferral, application-owned node and field types, and breadcrumbs in v5's shape with its `$breadcrumb` rename. Widget lazy loading and chart chrome is `settled`. Record sub navigation in v5's three positions and the related records page (ADR-0167). v5's simple page for a login form and the account and info widgets (ADR-0171).
 
-**Gap.** One `partial` row: RelationManagers, on the lazy tab badge, which needs a badge endpoint a Tabs layout does not have. Panel render hooks are `settled`: every hook Oriel can draw is built, 67 of v5's 83 panel hooks and 18 of its 20 table hooks, and the head, styles, scripts, auth form and tenant menu hooks and the two table cell hooks are refused. Navigation is `settled`: v5's statics feed one shared prop that the Vue shell, `OrielShell`, draws with its badges and their tooltips, with top navigation and right to left built into the shell (ADR-0177) with the item builder, `isActiveWhen()`, the active icon, custom items, declared groups and collapsible groups built (ADR-0181) and `NavigationBuilder`, parent items and clusters refused.
+**Gap.** No `partial` or `missing` rows. RelationManagers is `full`. Panel render hooks are `settled`: every hook Oriel can draw is built, 67 of v5's 83 panel hooks and 18 of its 20 table hooks, and the head, styles, scripts, auth form and tenant menu hooks and the two table cell hooks are refused. Navigation is `settled`: v5's statics feed one shared prop that the Vue shell, `OrielShell`, draws with its badges and their tooltips, with top navigation and right to left built into the shell (ADR-0177) with the item builder, `isActiveWhen()`, the active icon, custom items, declared groups and collapsible groups built (ADR-0181) and `NavigationBuilder`, parent items and clusters refused.
 
 **Refused.** The largest refusal cluster, five rows: the Panel builder, multi tenancy, framework owned authorization, the Blade page escape hatch, and a CSP nonce for scripts Oriel never renders. Each rests on the Panel decision or on the application owning its own wiring.
 

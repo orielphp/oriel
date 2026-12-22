@@ -165,6 +165,9 @@ abstract class RelationManager
 
     protected static ?string $badgeTooltip = null;
 
+    /** v5's: the tab's badge is computed and sent after the page, by the deferred follow-up. */
+    protected static bool $isBadgeLazyLoaded = false;
+
     /** The related model's singular noun, as `Resource::$modelLabel` is to a resource. */
     protected static ?string $modelLabel = null;
 
@@ -1909,7 +1912,10 @@ abstract class RelationManager
     {
         $tab = Tab::make(static::getTitle());
 
-        if (($badge = static::getBadge($ownerRecord, $pageClass)) !== null) {
+        // A lazy badge is a closure, so the response that withholds it never computes it.
+        if (static::isBadgeLazyLoaded($ownerRecord, $pageClass)) {
+            $tab->badge(static fn (): string => (string) static::getBadge($ownerRecord, $pageClass))->lazyLoadedBadge();
+        } elseif (($badge = static::getBadge($ownerRecord, $pageClass)) !== null) {
             $tab->badge($badge);
         }
 
@@ -1938,6 +1944,11 @@ abstract class RelationManager
     public static function getIconPosition(Model $ownerRecord, string $pageClass): IconPosition|string
     {
         return static::$iconPosition;
+    }
+
+    public static function isBadgeLazyLoaded(Model $ownerRecord, string $pageClass): bool
+    {
+        return static::$isBadgeLazyLoaded;
     }
 
     public static function getBadge(Model $ownerRecord, string $pageClass): ?string

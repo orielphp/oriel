@@ -74,6 +74,8 @@ class RmtTasksManager extends RelationManager
 
     protected static ?string $badgeTooltip = 'Open tasks';
 
+    public static bool $isBadgeLazyLoaded = false;
+
     public static function authorizeMutation(Model $parent, string $ability, ?Model $record = null): void
     {
         if (in_array($ability, self::$refuse, true)) {
@@ -320,4 +322,15 @@ it('links nothing for a page the related resource does not declare', function ()
     $action = RmtNoEditManager::getTable(RmtProject::query()->findOrFail(1))->actionSearchChildren()[0];
 
     expect($action->hasUrl())->toBeFalse();
+});
+
+it('loads the manager tab badge after the page under $isBadgeLazyLoaded, as v5 does', function (): void {
+    $project = RmtProject::query()->findOrFail(1);
+
+    RmtTasksManager::$isBadgeLazyLoaded = true;
+    $lazy = RmtTasksManager::getTabComponent($project, 'App\\EditProject');
+    RmtTasksManager::$isBadgeLazyLoaded = false;
+
+    expect($lazy->isBadgeLazyLoaded())->toBeTrue()
+        ->and(RmtTasksManager::getTabComponent($project, 'App\\EditProject')->isBadgeLazyLoaded())->toBeFalse();
 });

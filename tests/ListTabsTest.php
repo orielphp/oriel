@@ -498,12 +498,11 @@ it('refuses a table tab with a schema, a records() array with tabs, a query() on
         ->and(fn () => $base()->tabs(['a' => Tab::make('A')])->defaultTab('b')->toNode())->toThrow(InvalidArgumentException::class, 'is not one of its tabs()');
 });
 
-it('refuses a table tab\'s query() and lazy badge inside a Tabs layout', function (string $method): void {
-    $tab = Tab::make('One')->schema([TextInput::make('a')]);
-    $tab = $method === 'query' ? $tab->query(fn (Builder $query) => $query) : $tab->lazyLoadedBadge();
+it('refuses a table tab\'s query() inside a Tabs layout', function (): void {
+    $tab = Tab::make('One')->schema([TextInput::make('a')])->query(fn (Builder $query) => $query);
 
     expect(fn () => Tabs::make('Sections')->tabs([$tab])->toNode())->toThrow(LogicException::class, 'inside a Tabs layout');
-})->with(['query', 'lazy']);
+});
 
 it('withholds a hidden tab\'s lazy badge from the endpoint, as v5 asks only the visible tabs', function (): void {
     TbPage::$table = fn (): Table => tbTable()->tabs([

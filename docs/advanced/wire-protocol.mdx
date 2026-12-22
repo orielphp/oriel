@@ -65,7 +65,7 @@ Release the server and the renderer together.
 
 ## Reserved names
 
-Oriel keeps these names in the places where they travel. Do not use one for something else there. A form field named `_key` would collide with the framework. So would an extra page prop named `regions`, or a custom node whose prop means something else under one of these names. The list holds 56 names.
+Oriel keeps these names in the places where they travel. Do not use one for something else there. A form field named `_key` would collide with the framework. So would an extra page prop named `regions`, or a custom node whose prop means something else under one of these names. The list holds 57 names.
 
 Two of these collisions throw when you build. A field name that starts with `_oriel_` throws at `make()`, because the request keys below would read its value. So does a column key that is one of the nine table row names, because the cell would overwrite the row's own value. They are `_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps`, `_recordAction` and `_label`.
 
@@ -97,6 +97,7 @@ Two of these collisions throw when you build. A field name that starts with `_or
 | `orielNavigation` | page prop | The navigation list a shell draws, shared by the host through `OrielNavigation::share()`. |
 | `orielBreadcrumbs` | page prop | The page's breadcrumb trail, from `getBreadcrumbs()`. |
 | `withheld` | node prop | The trigger a deferred node's follow up waits for. |
+| `badgeWithheld` | tab node prop | A layout tab's badge the page left out. The renderer asks for it by naming `badge:{key}` in `X-Oriel-Loaded`. |
 | `formless` | action prop | A withheld modal that holds a record and no fields. |
 | `arguments` | action prop, action chain entry | The sealed arguments of an action. |
 | `_oriel_reactive` | request | Marks a request as a re-evaluation. |

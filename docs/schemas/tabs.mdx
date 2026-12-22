@@ -125,6 +125,16 @@ Tabs::make('Profile sections')
 
 Icon names come from the renderer's registry. An unregistered name renders nothing and warns in development, so register the icons your application uses. A tab always shows its label, and `hiddenLabel()` throws on a tab and on the tabs container.
 
+A badge that is slow to count can wait for the page. Call `lazyLoadedBadge()`, and the page draws without the badge, shows a spinner in its place and counts it on a second request. A tab with no label has no key to ask by, so its badge is counted with the page:
+
+```php
+use Oriel\Oriel\Schema\Components\Tabs\Tab;
+
+Tab::make('Open work')
+    ->badge(fn (): int => Task::query()->where('done', false)->count())
+    ->lazyLoadedBadge();
+```
+
 ## Changing the presentation
 
 By default, the tabs sit on a bordered surface, the tab list runs above the panels, and a tab list that overflows scrolls sideways. You may change each of these using a method:
@@ -242,11 +252,12 @@ A deferred tab needs no `key()`, because its key comes from its label. Set one y
 - `badgeIcon(string $icon)` Icon inside the badge.
 - `badgeIconPosition(IconPosition|string|Closure|null $position)` `before` (default) or `after`. A closure receives `badge`.
 - `badgeTooltip(string|Closure $tooltip)` Tooltip on the badge. A closure receives `badge`. It is also read after the badge text for assistive technology.
+- `lazyLoadedBadge(bool|Closure $condition = true)` Count the badge after the page has drawn. `deferBadge()` is the same method under an older name.
 - `deferLoading(bool|Closure $condition = true)` Load the tab's content when it is selected.
 - `disabled(bool|Closure $condition = true)` Disable every field in the tab.
 - `disabledOn(Operation|string|array $operations)` Disable every field in the tab on these operations.
 - `inlineLabel(bool|Closure|null $condition = true)` Labels beside their fields for every field in the tab.
 - `hiddenLabel(bool|Closure $condition = true)` Always throws on a tab.
-- `query(?Closure $callback)`, `modifyQueryUsing(?Closure $callback)`, `excludeQueryWhenResolvingRecord(bool|Closure $condition = true)`, `lazyLoadedBadge(bool|Closure $condition = true)` and `deferBadge(bool|Closure $condition = true)` Only a [resource's list tabs](/resources/listing) read these. Inside `Tabs` they throw.
+- `query(?Closure $callback)`, `modifyQueryUsing(?Closure $callback)` and `excludeQueryWhenResolvingRecord(bool|Closure $condition = true)` Only a [resource's list tabs](/resources/listing) read these. Inside `Tabs` they throw.
 
 Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

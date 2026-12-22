@@ -67,6 +67,7 @@ use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Stat;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\ViewAction;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Concerns\WalksSerializedNodes;
@@ -2452,6 +2453,7 @@ abstract class Page implements HasMiddleware
     {
         $deferred = [];
         $insideAction = [];
+        $lazyBadges = [];
 
         // A picker in an action's modal builds its table once it has a context, which no form around it gives, so the walk below finds that table.
         foreach ($components as $component) {
@@ -2478,6 +2480,10 @@ abstract class Page implements HasMiddleware
                     foreach (array_slice($descendant->subtreeComponents(), 1) as $member) {
                         $insideAction[spl_object_id($member)] = true;
                     }
+                }
+
+                if ($descendant instanceof Tab && $descendant->isBadgeLazyLoaded() && ! isset($insideAction[spl_object_id($descendant)])) {
+                    $lazyBadges[] = $descendant;
                 }
 
                 if (! $descendant instanceof DefersLoading) {
@@ -2507,7 +2513,7 @@ abstract class Page implements HasMiddleware
 
         $request = $this->requestInstance;
 
-        if ($request === null || $deferred === []) {
+        if ($request === null || ($deferred === [] && $lazyBadges === [])) {
             return;
         }
 
@@ -2519,6 +2525,14 @@ abstract class Page implements HasMiddleware
             }
         }
 
+        // A tab with no key cannot be asked for, so its badge is drawn with the page.
+        foreach ($lazyBadges as $tab) {
+            $key = $tab->deferredLoadingKey();
+
+            if ($key !== null && ! in_array('badge:'.$key, $loaded, true)) {
+                $tab->withholdBadge();
+            }
+        }
     }
 
     /**

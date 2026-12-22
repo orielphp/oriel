@@ -532,3 +532,29 @@ it('accepts a deferred table in the modal of an action inside a deferred contain
 
     expect($thrown)->toBeNull();
 });
+
+// A layout tab's lazyLoadedBadge(), v5's: the badge is neither computed nor sent with the page, and
+// the follow-up naming it brings it.
+
+it('withholds a layout tab\'s lazy badge, without computing it, until the follow-up names it', function (): void {
+    $counted = 0;
+    $page = deferLoadingPage(fn (): array => [Tabs::make()->tabs([
+        Tab::make('Open')->badge(function () use (&$counted): int {
+            return ++$counted;
+        })->lazyLoadedBadge(),
+        Tab::make('Shut')->badge(7),
+    ])]);
+
+    $tabsNode = fn (array $response): array => $response['props']['envelope']['schema']['children'][0]['children'];
+    $tabs = $tabsNode(invokePage($page, inertiaRequest()));
+
+    expect($counted)->toBe(0)
+        ->and($tabs[0]['props'])->not->toHaveKey('badge')
+        ->and($tabs[0]['props']['badgeWithheld'])->toBeTrue()
+        ->and((array) $tabs[1]['props']['badge'])->toBe(['label' => '7']);
+
+    $follow = $tabsNode(invokePage($page, deferLoadingPartial(['envelope'], ['badge:'.$tabs[0]['key']])));
+
+    expect((array) $follow[0]['props']['badge'])->toBe(['label' => '1'])
+        ->and($follow[0]['props'])->not->toHaveKey('badgeWithheld');
+});
