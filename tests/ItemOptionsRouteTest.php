@@ -82,6 +82,7 @@ class IoPage extends Page
         return [
             Form::make()->key('io')->action('/io')->schema([
                 TextInput::make('region'),
+                Select::make('outer')->searchable()->getSearchResultsUsing(fn (string $search): array => ['o' => $search]),
                 Repeater::make('lines')->schema([
                     TextInput::make('category'),
                     ioSearch(),
@@ -379,6 +380,11 @@ it('refuses a path that names no field the reader may use', function (string $pa
 
 it('does not answer an item path on the GET route', function (): void {
     $this->getJson('/io/_oriel/options/lines.0.product?search=q')->assertNotFound();
+});
+
+it('keeps a field outside a list on GET alone', function (): void {
+    $this->getJson('/io/_oriel/options/outer?search=q')->assertOk();
+    ioPost('/io/_oriel/options/outer', 'outer', ioState())->assertNotFound();
 });
 
 it('refuses a post with no path or no state', function (): void {
