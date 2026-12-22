@@ -94,6 +94,7 @@ function docSnippetSkips(): array
         'tables/columns/editable.mdx#9300be1381' => 'missing-context:model-relationship',
         'forms/modal-table-select.mdx#6270eb6cfc' => 'missing-context:table-configuration',
         'forms/modal-table-select.mdx#9f73fca2f2' => 'missing-context:table-configuration',
+        'forms/modal-table-select.mdx#3a3c957514' => 'missing-context:table-configuration',
         'forms/modal-table-select.mdx#4dd8df6d8a' => 'missing-context:model-relationship',
         'forms/modal-table-select.mdx#9a29108a2e' => 'missing-context:model-relationship',
         'forms/modal-table-select.mdx#30a2129930' => 'missing-context:model-relationship',

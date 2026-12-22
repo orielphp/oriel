@@ -4,11 +4,11 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_282 rows: 201 full, 3 partial, 1 missing, 16 rejected, 34 settled, 27 oriel-only._
+_282 rows: 202 full, 2 partial, 1 missing, 16 rejected, 34 settled, 27 oriel-only._
 
 ## How to read the numbers
 
-`full` and `oriel-only` are coverage. `partial` and `missing` are pre 1.0 work, because the bar for 1.0 is feature completeness against Filament v5 rather than a defensible subset. Three of those rows are parked past 1.0 by election (deferral inside repeater items and builder blocks, the code editor, and a table picker inside a modal), so the bar is every `partial` and `missing` row except those three. `rejected` and `settled` are different in kind: decisions, each stating its reason in its own row, and none of them 1.0 debt. They differ by what shipped. A `rejected` row has nothing built; a `settled` row is built out to its refused edge, which is why a near-complete field like `MarkdownEditor` reads `settled` rather than taking a word that would tell a reader it does not exist.
+`full` and `oriel-only` are coverage. `partial` and `missing` are pre 1.0 work, because the bar for 1.0 is feature completeness against Filament v5 rather than a defensible subset. Two of those rows are parked past 1.0 by election (deferral inside repeater items and builder blocks, and the code editor), so the bar is every `partial` and `missing` row except those two. `rejected` and `settled` are different in kind: decisions, each stating its reason in its own row, and none of them 1.0 debt. They differ by what shipped. A `rejected` row has nothing built; a `settled` row is built out to its refused edge, which is why a near-complete field like `MarkdownEditor` reads `settled` rather than taking a word that would tell a reader it does not exist.
 
 A `rejected` or `settled` row is a decision, not a wall. Which of those decisions are revisitable, and which rest on a seam that is genuinely Filament's rather than Oriel's, is the subject of [the rejection re-examination](parity-reexamination.md). A refusal names its residue explicitly rather than resting on a blanket reason.
 
@@ -68,11 +68,11 @@ _31 rows: 25 full, 0 partial, 0 missing, 0 rejected, 5 settled, 1 oriel-only._
 
 ## Forms: fields
 
-_49 rows: 28 full, 1 partial, 1 missing, 1 rejected, 12 settled, 6 oriel-only._
+_49 rows: 29 full, 0 partial, 1 missing, 1 rejected, 12 settled, 6 oriel-only._
 
 **Whole.** Every documented v5 field type but `CodeEditor`, Select breadth (multiple, searchable, async over one options URL contract, create and edit option), one date and time storage contract, Repeater and Builder including relationship persistence, item identity and v5's add, delete and reorder flags, relationship saving on Select, CheckboxList and ModalTableSelect through one sync, reactive state through a Precognition round trip, and validation composition: the fields declare rules and the application's FormRequest composes them. The `oriel-only` rows are non-navigating saves with their per-record authorization, the Country, Currency and Phone fields, and the form level notice for an unplaceable error.
 
-**Gap.** One `partial` row, depth on a component that already ships: `ModalTableSelect` (both modes ship, in an action's modal and inside a repeater item or builder block, but one table cannot differ from row to row). One `missing`: `CodeEditor`.
+**Gap.** One `missing`: `CodeEditor`.
 
 **Refused.** `FileUpload::deleteUploadedFileUsing()`. Ten rows are `settled`: `FileUpload` (its panel, image rules and image editor built, the write settings, FilePond layout positions and Livewire hooks refused by name), `RichEditor` (the whole tail built; custom blocks, mentions and the plugin seam refused on no measured demand), Repeater and Builder item actions (a closure runs on the page's call route with the form's state and reads its item with `getItemState()`, or a route reads its item by position and may answer the rows the list should hold; no modal or key binding on an item action), `Select searchable/async`, `Select createOptionForm()`, `MarkdownEditor`, `dehydrated()`/`dehydrateStateUsing()` (only `dehydrateStateUsing()` is refused), `ToggleButtons`, `Slider` (its `RawJs` members refused, because the wire carries no code), and the editor content fakers (`RichContentFaker`/`MarkdownFaker`, with every member built on a concept an editor lacks refused by name). The application's FormRequest is the only thing that enforces, composing what the fields declare and overriding it per key.
 

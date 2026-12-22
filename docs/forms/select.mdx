@@ -321,7 +321,7 @@ Repeater::make('work')
 
 The field sends these searches as `POST` requests with the form's values and the CSRF token, so a row you have just added searches before anything is saved. The values come from the browser. Treat them as user input, and scope every query to what the reader may see. A row with nothing to go by should return no options.
 
-The route answers a row only when the list and the select are both shown and enabled, and only for a row the form holds that is within `maxItems()`. A `relationship()` select is not supported inside a row.
+The route answers a row only when the list and the select are both shown and enabled, and only for a row the form holds that is within `maxItems()`. A `relationship()` select works inside a row too: in a relationship repeater it reads and writes the row's own record, and in any other repeater or builder it resolves on the form's model and its value is kept in the row.
 
 <Frame>
   <img className="block dark:hidden" src="/images/forms/select/in-repeater.png" alt="A Plan work dialog whose Task select lists the tasks of the project picked in the same row" />

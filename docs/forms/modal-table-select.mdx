@@ -184,7 +184,19 @@ ModalTableSelect::make('project_id')
     ->tableArguments(['status' => 'active'])
 ```
 
-A closure may read the form's record. It cannot read the other fields, because the table's own requests carry no form state. Inside a [repeater or builder](#picking-inside-a-repeater-or-builder), pass an array.
+A closure may read the form as the user has it, with `$get`, `$state`, `$record` and `$operation`, so the table can follow another field. The table is then asked for on each opening with the form's current values. Treat them as user input. The closure decides what the table offers, so read a value and narrow by it rather than trust it as a scope.
+
+```php
+use App\Tables\ProjectsModalPickerTable;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+
+ModalTableSelect::make('project_id')
+    ->tableConfiguration(ProjectsModalPickerTable::class)
+    ->tableArguments(fn (Get $get): array => ['status' => $get('stage')])
+```
+
+Without `relationship()`, the query `configure()` builds from the arguments is also what the field validates against, so a key outside it is refused on save. With `relationship()`, the relationship's query decides what is valid, so put a condition that must hold into its third argument, which receives the same utilities.
 
 ## Picking inside a repeater or builder
 
@@ -202,7 +214,9 @@ Repeater::make('work')
     ])
 ```
 
-Every row draws the same table. Its own requests carry no form values, so it cannot differ from row to row. A `tableArguments()` closure and `ignoreRelatedRecords()` throw inside a row. A `scopeQueryUsing()` closure receives the query only, as it does elsewhere. A pick fills the row that opened the picker. If the server removes that row while the picker is open, the picker closes and writes nothing.
+Each row asks for its own table when its picker opens, posting the row's position and the form's values with the CSRF token. A `tableArguments()` closure, `ignoreRelatedRecords()` and the `modifyQueryUsing` closure of `relationship()` therefore see that row: `$get('stage')` reads the field beside the picker, and `$record` is the record of a relationship repeater row. A `scopeQueryUsing()` closure receives the query only, as it does elsewhere. A row you have just added works before anything is saved.
+
+Each row's picker remembers its own search, sort, filters and page for as long as the row is on screen. A pick fills the row that opened the picker. If the server removes that row while the picker is open, the picker closes and writes nothing. The route answers a row only when the list and the field are both shown and enabled, and only for a row the form holds that is within `maxItems()`. The page needs its options route, which [`Page::route()`](/pages/overview) registers, so a picker inside a row on a page registered otherwise throws.
 
 <Frame>
   <img className="block dark:hidden" src="/images/forms/modal-table-select/in-repeater.png" alt="A Plan work dialog whose repeater row holds a picked project and an empty task select" />
@@ -235,7 +249,7 @@ $form->saveRelationships($task, $validated);
 
 ## Limitations
 
-The field works on a page form, inside layout containers and inside a [relationship container](/forms/relationships), where it names a field of the related record. It also works in an [action's modal](/actions/modals). The picker opens over the modal, Escape closes the picker first and the modal on the next press, and choosing a record fills the field the action submits. It throws in a select's option form or a deferred container or region. The table loads on the page's own requests, which no modal mounted outside the page receives and no deferred container shares.
+The field works on a page form, inside layout containers and inside a [relationship container](/forms/relationships), where it names a field of the related record. It also works in an [action's modal](/actions/modals) and in a select's option form. The picker opens over the modal, Escape closes the picker first and the modal on the next press, and choosing a record fills the field the form submits. In an option form, a `tableArguments()` closure reads the option form's own fields. It throws in a deferred container or region. Two pickers of one name that both ask for their tables throw, because the request could not tell them apart.
 
 <Frame>
   <img className="block dark:hidden" src="/images/forms/modal-table-select/in-action.png" alt="A slide-over table of projects opened over an Assign a project dialog whose Project field is still empty" />

@@ -125,3 +125,8 @@ The filed `Table::modifyQueryUsing()` is built at M. Its falsifier, that every p
 ## Amendment (2026-12-22): the picker inside a repeater item or builder block
 
 The refusal for items and blocks is lifted. Every row draws one table, keyed by the list, the field and the block (`items-product-table-select`), never by the row. The table's requests are `GET` state visits that carry no form state, so no table can differ between rows, and a per-row key would ask the server to build a table for a row that exists only in the browser. The template field is told the loaded set and every row's clone answers to it. The envelope counts identical copies of a picker table once. A `tableArguments()` closure and `ignoreRelatedRecords()` are refused inside a row because they would need a table per row. The option form stays refused. The renderer draws the slide-over from the page's current table of that id, since a row holds the node it was drawn from. The slide-over covers the list, so only the server or a script can move or drop the row beneath it: a moved row keeps its picker and takes the pick, a dropped row closes the picker and writes nothing.
+
+## Amendment (2026-12-22): one table per row
+
+The amendment above is superseded. A picker in a row posts for its own table (ADR-0103, amendment 2026-12-22), so `tableArguments()` closures, `ignoreRelatedRecords()` and `modifyQueryUsing` read the row, and the option form refusal is lifted. Validation reads the same per-row scope. The new non-visit call is `sendJson` in the field (ADR-0035 Part B): a failed request shows its message and keeps the last table, a stale answer is dropped by sequence, and each opening asks afresh. A page without an options route cannot serve a row's table and throws.
+

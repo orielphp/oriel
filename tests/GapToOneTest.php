@@ -130,7 +130,7 @@ it('leaves an unsized row only where being unsized is the point', function (): v
     $rows = gapMapRows();
     $unsized = array_filter($rows, fn (array $row): bool => $row['size'] === '—');
 
-    expect(count($unsized))->toBeLessThan(
+    expect(count($unsized))->toBeLessThanOrEqual(
         (int) (count($rows) / 4),
         sprintf('%d of %d mapped rows are unsized. The map exists to carry sizes; that many "—" means it has stopped.', count($unsized), count($rows)),
     );

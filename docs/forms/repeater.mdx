@@ -258,7 +258,7 @@ The server must list the options. On a select loading its options from a relatio
 
 ## Fields that ask the server
 
-A [select that searches with a closure](/forms/select#searching-inside-a-repeater-or-builder) reads the values of its own row, and a [table picker](/forms/modal-table-select#picking-inside-a-repeater-or-builder) works in every row. Layout containers inside an item cannot defer their loading, so calling `deferLoading()` on a section or a tab there throws.
+A [select that searches with a closure](/forms/select#searching-inside-a-repeater-or-builder) reads the values of its own row, and a [table picker](/forms/modal-table-select#picking-inside-a-repeater-or-builder) offers each row its own table. A relationship field in a row of a [relationship repeater](#saving-to-a-relationship) belongs to that row's record, so a `multiple()` select syncs it after the row is saved. Layout containers inside an item cannot defer their loading, so calling `deferLoading()` on a section or a tab there throws.
 
 ## Using a single field
 
