@@ -914,6 +914,7 @@ it('keeps select and picker requests apart', function (): void {
     mtsAsk('lines.0.pick', $state, table: false)->assertOk()->assertJson([['value' => 'a', 'label' => 'A']]);
     mtsAsk('lines.0.category_id', $state, table: false)->assertNotFound();
     mtsAsk('lines.0.pick', $state)->assertNotFound();
+    mtsAsk('@lines.0.category_id', $state, table: false)->assertNotFound();
     test()->getJson('/mts-picks/_oriel/options/category_id?search=')->assertNotFound();
 });
 
