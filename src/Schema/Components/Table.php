@@ -69,6 +69,7 @@ use Oriel\Oriel\Schema\Filters\BaseFilter;
 use Oriel\Oriel\Schema\Filters\Indicator;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\QueryBuilder\RelationshipConstraint;
+use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -551,7 +552,7 @@ final class Table extends Component implements DefersLoading
 
         // Again at serialization, for actions added after prepareAsyncOptionUrls().
         if ($this->asyncOptionsUrlFor !== null) {
-            $this->injectAsyncOptionUrls($this->actionSchemaSelects(), $this->asyncOptionsUrlFor);
+            $this->injectAsyncOptionUrls($this->actionSchemaChildren(), $this->asyncOptionsUrlFor);
         }
 
         // Every declared pair: a tiebreaker on an undeclared column would order by something
@@ -2354,7 +2355,13 @@ final class Table extends Component implements DefersLoading
      */
     private function actionSchemaSelects(): array
     {
-        return $this->selectFieldsIn(self::visibleActions([...$this->recordActions, ...$this->toolbarActions, ...$this->headerActions, ...$this->pageHeaderActions]));
+        return $this->selectFieldsIn($this->actionSchemaChildren());
+    }
+
+    /** @return list<Component> */
+    private function actionSchemaChildren(): array
+    {
+        return self::visibleActions([...$this->recordActions, ...$this->toolbarActions, ...$this->headerActions, ...$this->pageHeaderActions]);
     }
 
     /**
@@ -2393,7 +2400,7 @@ final class Table extends Component implements DefersLoading
     public function prepareAsyncOptionUrls(callable $urlFor): static
     {
         $this->asyncOptionsUrlFor = Closure::fromCallable($urlFor);
-        $this->injectAsyncOptionUrls($this->actionSchemaSelects(), $urlFor);
+        $this->injectAsyncOptionUrls($this->actionSchemaChildren(), $urlFor);
 
         // A lazy relationship filter needs an endpoint as a lazy select does, and so does a
         // query builder's searchable record picker.
@@ -2453,7 +2460,7 @@ final class Table extends Component implements DefersLoading
     }
 
     /** Null makes the route 404. The field receives the table's model first. */
-    public function findAsyncSelect(string $name): ?Select
+    public function findAsyncSelect(string $name, ?FormState $state = null): ?Select
     {
         if ($this->query !== null) {
             foreach ($this->actionSchemaSelects() as $select) {
@@ -2466,7 +2473,15 @@ final class Table extends Component implements DefersLoading
             static fn (Component $action): bool => ! ($action instanceof Action && ($action->hasRecordVisibility() || $action->hiddenWithItsGroup() || $action->isDisabledPerRow())),
         );
 
-        return $this->asyncSelectNamed($this->answerableSelectsIn(array_values($withoutRowVisibility)), $name);
+        $actions = array_values($withoutRowVisibility);
+
+        if ($state !== null) {
+            foreach ($actions as $action) {
+                $action->applyReactiveContext(ReactiveContext::forSearch(null, $state));
+            }
+        }
+
+        return $this->answerableAsyncSelect($actions, $name);
     }
 
     public function findRecordAction(string $key): ?Action
@@ -2767,7 +2782,7 @@ final class Table extends Component implements DefersLoading
      *
      * @return list<array{value: mixed, label: mixed}>|null
      */
-    public function searchRowOptions(string $actionKey, ?string $row, string $field, string $search): ?array
+    public function searchRowOptions(string $actionKey, ?string $row, string $field, string $search, ?FormState $state = null, bool $labels = false): ?array
     {
         $action = $row === null ? null : $this->findRecordAction($actionKey);
 
@@ -2782,7 +2797,7 @@ final class Table extends Component implements DefersLoading
         }
 
         foreach ($action->componentChildren() as $child) {
-            $child->applyReactiveContext(ReactiveContext::recordOnly($record));
+            $child->applyReactiveContext(ReactiveContext::forSearch($record, $state));
         }
 
         $select = $this->findRowAsyncSelect($actionKey, $field);
@@ -2791,9 +2806,12 @@ final class Table extends Component implements DefersLoading
             return null;
         }
 
-        $select->applyReactiveContext(ReactiveContext::recordOnly($record));
+        // A posted search's select already holds its context, an item's bound to its row.
+        if ($state === null) {
+            $select->applyReactiveContext(ReactiveContext::recordOnly($record));
+        }
 
-        return $select->searchResults($search);
+        return $select->answerOptions($search, $labels);
     }
 
     public function findRowAsyncSelect(string $actionKey, string $field): ?Select
@@ -2804,15 +2822,13 @@ final class Table extends Component implements DefersLoading
             return null;
         }
 
-        $selects = $this->answerableSelectsIn($action->componentChildren());
-
         if ($this->query !== null) {
-            foreach ($selects as $select) {
+            foreach ($this->answerableSelectsIn($action->componentChildren()) as $select) {
                 $select->resolveUsingModel($this->query->getModel()::class);
             }
         }
 
-        return $this->asyncSelectNamed($selects, $field);
+        return $this->answerableAsyncSelect($action->componentChildren(), $field);
     }
 
     /**
@@ -2837,13 +2853,7 @@ final class Table extends Component implements DefersLoading
 
         $query = '?'.http_build_query(['action' => $key, 'row' => $this->resolveRowKey($record)]);
 
-        foreach ($this->selectFieldsIn($action->componentChildren()) as $select) {
-            $name = $select->propValue('name');
-
-            if ($select->hasAsyncSearch() && is_string($name)) {
-                $select->optionsUrl($urlFor($name).$query);
-            }
-        }
+        $this->injectAsyncOptionUrls($action->componentChildren(), $urlFor, $query, override: true);
     }
 
     // The page and page-size clamps: part of the security boundary, so they stay on the spine.

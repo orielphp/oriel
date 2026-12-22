@@ -471,7 +471,7 @@ it('registers the manager under the owner\'s own prefix, one parameter per ances
         'nm-subtasks.nm-comments.dissociate' => 'DELETE nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/{child}/dissociate',
         'nm-subtasks.nm-comments.export' => 'POST nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/export/{exportAction}',
         'nm-subtasks.nm-comments.forceDelete' => 'DELETE nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/{child}/force',
-        'nm-subtasks.nm-comments.options' => 'GET nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/options/{field}',
+        'nm-subtasks.nm-comments.options' => 'GET|POST nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/options/{field}',
         'nm-subtasks.nm-comments.restore' => 'PUT nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/{child}/restore',
         'nm-subtasks.nm-comments.show' => 'GET nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/{child}',
         'nm-subtasks.nm-comments.store' => 'POST nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments',

@@ -28,6 +28,7 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\OptionsRequest;
 use Oriel\Oriel\Schema\Support\SoftDeleteState;
 use Oriel\Oriel\Support\Exceptions\Cancel;
 use Oriel\Oriel\Support\Exceptions\Halt;
@@ -489,19 +490,20 @@ final class RelationManagerController
 
         $parent = $this->readableParent($manager, $resource, $request);
 
-        $field = $request->route('field');
-        $search = $request->query('search');
+        $asked = OptionsRequest::from($request);
         $rowAction = $request->query('action');
         $row = $request->query('row');
 
-        abort_unless(is_string($field) && $field !== '', 404);
+        abort_unless($asked !== null, 404);
 
         $pairs = $manager::searchOptions(
             $parent,
-            $field,
-            is_string($search) ? trim($search) : '',
+            $asked->field,
+            $asked->search,
             is_string($rowAction) ? $rowAction : null,
             is_string($row) ? $row : null,
+            $asked->state,
+            $asked->labels,
         );
 
         abort_if($pairs === null, 404);

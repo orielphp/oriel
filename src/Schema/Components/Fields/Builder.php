@@ -372,7 +372,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
      * @return list<Component>
      */
     #[\Override]
-    protected function itemTemplateComponents(): array
+    public function itemTemplateComponents(): array
     {
         return array_values($this->blocks);
     }

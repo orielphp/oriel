@@ -44,6 +44,7 @@ use Oriel\Oriel\Schema\Components\RestoreAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use Oriel\Oriel\Schema\Support\SoftDeleteState;
@@ -421,10 +422,10 @@ abstract class Resource
      *
      * @return list<array{value: mixed, label: mixed}>|null
      */
-    public static function searchOptions(string $field, string $search, ?string $record = null, ?string $rowAction = null, ?string $row = null): ?array
+    public static function searchOptions(string $field, string $search, ?string $record = null, ?string $rowAction = null, ?string $row = null, ?FormState $state = null, bool $labels = false): ?array
     {
         if ($rowAction !== null) {
-            return static::getTable()->searchRowOptions($rowAction, $row, $field, $search);
+            return static::getTable()->searchRowOptions($rowAction, $row, $field, $search, $state, $labels);
         }
 
         $resolved = $record !== null ? static::resolveRecord($record) : null;
@@ -432,7 +433,12 @@ abstract class Resource
         $form = static::authorForm(Form::make());
         $form->model(static::getModel());
         $form->operation($resolved !== null ? Operation::Edit : Operation::Create)->record($resolved);
-        $form->applyReactiveContext(ReactiveContext::recordOnly($resolved, $form->getOperation(), static::getModel()));
+        // A posted state is pushed as a re-evaluation would, so an item's select reads its row.
+        if ($state === null) {
+            $form->applyReactiveContext(ReactiveContext::recordOnly($resolved, $form->getOperation(), static::getModel()));
+        } else {
+            $form->evaluateReactiveScope($state);
+        }
 
         $formSelect = $form->findAsyncSelect($field);
 
@@ -443,10 +449,10 @@ abstract class Resource
 
         $table = static::getTable();
 
-        $select = $formSelect ?? $table->findAsyncSelect($field);
+        $select = $formSelect ?? $table->findAsyncSelect($field, $state);
 
         if ($select !== null) {
-            return $select->searchResults($search);
+            return $select->answerOptions($search, $labels);
         }
 
         // The table's own filters: a lazy relationship filter answers from the declaration its
@@ -889,6 +895,7 @@ abstract class Resource
 
             // A select's create-option submit, beside its search: createOptionUsing(), or a
             // relationship select's default create. The controller answers Precognition itself.
+            // The same POST also answers an item select's search, which the controller sends on.
             Route::post('/options/{field}/{record?}', CreateOptionController::class)->name("{$slug}.create-option")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
 
             // An export action's submit, by the action's key: the list table's own route, so it
@@ -956,7 +963,7 @@ abstract class Resource
                     Route::post("/{record}/{$segment}/".Page::REACTIVE_SEGMENT, $page)->defaults('resource', $resource);
                     Page::callRoute("/{record}/{$segment}", $page)->defaults('resource', $resource);
                     // v5's own form of the page owns its form, so it answers that form's async selects itself.
-                    Route::get("/{record}/{$segment}/".Page::OPTIONS_SEGMENT.'/{'.Page::OPTIONS_FIELD.'}/{'.Page::OPTIONS_REGION.'?}', [$page, 'searchOptions'])->defaults('resource', $resource);
+                    Route::match(['GET', 'POST'], "/{record}/{$segment}/".Page::OPTIONS_SEGMENT.'/{'.Page::OPTIONS_FIELD.'}/{'.Page::OPTIONS_REGION.'?}', [$page, 'searchOptions'])->defaults('resource', $resource);
                 }
             }
 

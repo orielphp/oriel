@@ -79,6 +79,7 @@ use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 use Oriel\Oriel\Schema\Support\FormState;
+use Oriel\Oriel\Schema\Support\OptionsRequest;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use Oriel\Oriel\Support\OrielView;
@@ -339,7 +340,8 @@ abstract class Page implements HasMiddleware
         $routes = new PageRoutes(
             RouteFacade::get($uri, [$page, '__invoke']),
             RouteFacade::post($base.'/'.self::REACTIVE_SEGMENT, [$page, '__invoke']),
-            RouteFacade::get($base.'/'.self::OPTIONS_SEGMENT.'/{'.self::OPTIONS_FIELD.'}/{'.self::OPTIONS_REGION.'?}', [$page, 'searchOptions']),
+            // GET for a field's search, POST for an item's, which carries the form state.
+            RouteFacade::match(['GET', 'POST'], $base.'/'.self::OPTIONS_SEGMENT.'/{'.self::OPTIONS_FIELD.'}/{'.self::OPTIONS_REGION.'?}', [$page, 'searchOptions']),
             RouteFacade::post($base.'/'.self::COLUMNS_SEGMENT.'/{'.self::COLUMNS_TABLE.'}/{'.self::COLUMNS_REGION.'?}', [$page, 'persistColumns']),
             RouteFacade::get($base.'/'.self::TAB_BADGES_SEGMENT.'/{'.self::COLUMNS_TABLE.'}/{'.self::COLUMNS_REGION.'?}', [$page, 'tabBadges']),
             self::callRoute($base, $page),
@@ -1664,13 +1666,12 @@ abstract class Page implements HasMiddleware
     {
         $this->enterEndpoint($request);
 
-        $field = $request->route(self::OPTIONS_FIELD);
+        $asked = OptionsRequest::from($request, self::OPTIONS_FIELD);
         $region = $request->route(self::OPTIONS_REGION);
 
-        abort_unless(is_string($field) && $field !== '' && $this->declaresRegion($region), 404);
+        abort_unless($asked !== null && $this->declaresRegion($region), 404);
 
-        $search = $request->query('search');
-        $search = is_string($search) ? trim($search) : '';
+        [$field, $search, $state, $labels] = [$asked->field, $asked->search, $asked->state, $asked->labels];
         $action = $request->query('action');
         $row = $request->query('row');
 
@@ -1680,10 +1681,10 @@ abstract class Page implements HasMiddleware
 
         foreach (self::optionSources($components) as $source) {
             $pairs = match (true) {
-                is_string($action) => $source instanceof Table ? $source->searchRowOptions($action, is_string($row) ? $row : null, $field, $search) : null,
-                $source instanceof Form => self::searchForm($source, $field, $search),
-                $source instanceof Action => $source->findAsyncSelect($field)?->searchResults($search),
-                default => self::searchTable($source, $field, $search),
+                is_string($action) => $source instanceof Table ? $source->searchRowOptions($action, is_string($row) ? $row : null, $field, $search, $state, $labels) : null,
+                $source instanceof Form => self::searchForm($source, $field, $search, $state, $labels),
+                $source instanceof Action => $source->findAsyncSelect($field, $state)?->answerOptions($search, $labels),
+                default => self::searchTable($source, $field, $search, $state, $labels),
             };
 
             if ($pairs !== null) {
@@ -1700,11 +1701,15 @@ abstract class Page implements HasMiddleware
      *
      * @return list<array{value: mixed, label: mixed}>|null
      */
-    private static function searchForm(Form $form, string $field, string $search): ?array
+    private static function searchForm(Form $form, string $field, string $search, ?FormState $state, bool $labels): ?array
     {
-        $form->applyReactiveContext(ReactiveContext::recordOnly($form->getRecord(), $form->getOperation()));
+        if ($state === null) {
+            $form->applyReactiveContext(ReactiveContext::recordOnly($form->getRecord(), $form->getOperation()));
+        } else {
+            $form->evaluateReactiveScope($state);
+        }
 
-        return $form->findAsyncSelect($field)?->searchResults($search);
+        return $form->findAsyncSelect($field)?->answerOptions($search, $labels);
     }
 
     /**
@@ -1713,12 +1718,12 @@ abstract class Page implements HasMiddleware
      *
      * @return list<array{value: mixed, label: mixed}>|null
      */
-    private static function searchTable(Table $table, string $field, string $search): ?array
+    private static function searchTable(Table $table, string $field, string $search, ?FormState $state, bool $labels): ?array
     {
-        $select = $table->findAsyncSelect($field);
+        $select = $table->findAsyncSelect($field, $state);
 
         if ($select !== null) {
-            return $select->searchResults($search);
+            return $select->answerOptions($search, $labels);
         }
 
         $model = $table->getQuery()?->getModel();

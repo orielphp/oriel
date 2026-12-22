@@ -811,7 +811,7 @@ abstract class Component
      *
      * @return list<Component>
      */
-    protected function itemTemplateComponents(): array
+    public function itemTemplateComponents(): array
     {
         return [];
     }

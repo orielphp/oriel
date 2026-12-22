@@ -65,6 +65,17 @@ final readonly class ReactiveContext
     }
 
     /**
+     * For an options search in a modal no form wires: the record, and the state its request posted,
+     * so a field in an item resolves `$get`. No `$set` writes.
+     *
+     * @param  Model|array<string, mixed>|null  $record
+     */
+    public static function forSearch(Model|array|null $record, ?FormState $state, ?Operation $operation = null): self
+    {
+        return $state === null ? self::recordOnly($record, $operation) : self::make($state, $operation, static fn (string $path): ?Field => null, $record);
+    }
+
+    /**
      * The same context for a subtree bound to another record: a relation container's children.
      * Binding a record other than the current one marks the subtree `relationScoped`, and the mark
      * stays on whatever is derived from it.

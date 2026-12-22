@@ -43,6 +43,7 @@ use Oriel\Oriel\Schema\Concerns\HasWizard;
 use Oriel\Oriel\Schema\Concerns\InteractsWithSelectedRecords;
 use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\KeyBinding;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
@@ -1201,7 +1202,7 @@ class Action extends Component
      */
     public function prepareAsyncOptionUrls(callable $urlFor): static
     {
-        $this->injectAsyncOptionUrls($this->selectFieldsIn([$this]), $urlFor);
+        $this->injectAsyncOptionUrls([$this], $urlFor);
 
         return $this;
     }
@@ -1220,13 +1221,13 @@ class Action extends Component
     }
 
     /** The async select its modal draws by that name, unless the action or the field is hidden or disabled. */
-    public function findAsyncSelect(string $name): ?Select
+    public function findAsyncSelect(string $name, ?FormState $state = null): ?Select
     {
         foreach ($this->componentChildren() as $child) {
-            $child->applyReactiveContext(ReactiveContext::recordOnly($this->record));
+            $child->applyReactiveContext(ReactiveContext::forSearch($this->record, $state));
         }
 
-        return $this->asyncSelectNamed($this->answerableSelectsIn([$this]), $name);
+        return $this->answerableAsyncSelect([$this], $name);
     }
 
     /** A row action posting with postToUrl() to a url its closure resolves from `$record`. */

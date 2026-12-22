@@ -272,7 +272,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
      * @return list<Component>
      */
     #[\Override]
-    protected function itemTemplateComponents(): array
+    public function itemTemplateComponents(): array
     {
         return $this->simpleField instanceof Field ? [$this->simpleField] : $this->itemSchema;
     }

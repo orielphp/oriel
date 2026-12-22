@@ -759,7 +759,7 @@ final class Form extends Component
      */
     public function prepareAsyncOptionUrls(callable $urlFor): static
     {
-        $this->injectAsyncOptionUrls($this->selectFieldsIn($this->componentChildren()), $urlFor);
+        $this->injectAsyncOptionUrls($this->componentChildren(), $urlFor);
 
         return $this;
     }
@@ -793,7 +793,7 @@ final class Form extends Component
     /** Null makes the route 404. */
     public function findAsyncSelect(string $name): ?Select
     {
-        return $this->asyncSelectNamed($this->answerableSelectsIn($this->componentChildren()), $name);
+        return $this->answerableAsyncSelect($this->componentChildren(), $name);
     }
 
     /**

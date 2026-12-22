@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Http;
 
 use Illuminate\Http\Request;
+use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Resources\SelectOptionsController;
 use Oriel\Oriel\Results\CreatedOption;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Enums\Operation;
@@ -18,12 +20,17 @@ use Symfony\Component\HttpFoundation\Response;
  * resource. It rebuilds the resource form, finds the select the page draws enabled (a hidden,
  * disabled or unknown one 404s), validates the posted modal with the rules its fields declare,
  * asks the related model's `create` policy when the select has a relationship, creates the
- * option and flashes it to the select that asked through CreatedOption.
+ * option and flashes it to the select that asked through CreatedOption. An item select's posted
+ * search shares the url and is sent on to the search.
  */
 final class CreateOptionController
 {
     public function __invoke(Request $request): Response
     {
+        if ($request->has(Page::REACTIVE_KEY)) {
+            return (new SelectOptionsController)($request);
+        }
+
         /** @var class-string<\Oriel\Oriel\Resources\Resource>|null $resource */
         $resource = $request->route('resource');
 

@@ -581,6 +581,39 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
+     * An item's select posts its search with the item's path and the form state, since its
+     * closures read the row.
+     *
+     * @internal
+     */
+    public function postOptionsTo(string $url): void
+    {
+        $this->optionsUrl($url)->prop('optionsPost', true);
+    }
+
+    /**
+     * What an options request is answered with: the labels of the values held, else the search.
+     *
+     * @internal
+     *
+     * @return list<array{value: mixed, label: mixed}>
+     */
+    public function answerOptions(string $search, bool $labels): array
+    {
+        if (! $labels) {
+            return $this->searchResults($search);
+        }
+
+        // Not through toNode(): a route's own form was not given an options url to serialize with.
+        // The posted value is the reader's: only scalars are asked about, in the shape the field holds.
+        $multiple = (bool) $this->evaluate($this->propValue('multiple'));
+        $default = $this->propValue('default');
+        $default = $multiple ? array_values(array_filter(is_array($default) ? $default : [], is_scalar(...))) : (is_scalar($default) ? $default : null);
+
+        return $this->resolveSelectedOptions(['default' => $default], $multiple);
+    }
+
+    /**
      * For the resource options route: the explicit closure wins, else a title-attribute LIKE with
      * modifyQueryUsing, capped at optionsLimit.
      *

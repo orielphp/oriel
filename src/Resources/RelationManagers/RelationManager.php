@@ -64,6 +64,7 @@ use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Enums\IconPosition;
 use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\LikeTerm;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
@@ -771,12 +772,12 @@ abstract class RelationManager
      *
      * @return list<array{value: mixed, label: mixed}>|null
      */
-    public static function searchOptions(Model $parent, string $field, string $search, ?string $rowAction = null, ?string $row = null): ?array
+    public static function searchOptions(Model $parent, string $field, string $search, ?string $rowAction = null, ?string $row = null, ?FormState $state = null, bool $labels = false): ?array
     {
         $table = static::getTable($parent);
 
         if ($rowAction !== null && $table->declaresRecordAction($rowAction)) {
-            return $table->searchRowOptions($rowAction, $row, $field, $search);
+            return $table->searchRowOptions($rowAction, $row, $field, $search, $state, $labels);
         }
 
         $child = $row === null ? null : static::resolveRecord($parent, $row);
@@ -785,12 +786,16 @@ abstract class RelationManager
         $form = static::relationshipForm($operation, $parent);
         $form->model(static::getRelationship($parent)->getRelated()::class);
         $form->record($child);
-        $form->applyReactiveContext(ReactiveContext::recordOnly($child, $operation, static::getRelationship($parent)->getRelated()::class));
+        if ($state === null) {
+            $form->applyReactiveContext(ReactiveContext::recordOnly($child, $operation, static::getRelationship($parent)->getRelated()::class));
+        } else {
+            $form->operation($operation)->evaluateReactiveScope($state);
+        }
 
-        $select = $form->findAsyncSelect($field) ?? $table->findAsyncSelect($field);
+        $select = $form->findAsyncSelect($field) ?? $table->findAsyncSelect($field, $state);
 
         if ($select !== null) {
-            return $select->searchResults($search);
+            return $select->answerOptions($search, $labels);
         }
 
         // The table's own filters, a lazy relationship filter or a searchable record picker, as
@@ -1296,7 +1301,7 @@ abstract class RelationManager
 
                 // Before {child}, so the literal segment is not swallowed by a child keyed
                 // "options".
-                Route::get('/options/{field}', [RelationManagerController::class, 'options'])
+                Route::match(['GET', 'POST'], '/options/{field}', [RelationManagerController::class, 'options'])
                     ->name("{$name}.options")->defaults('relationManager', $manager)->defaults('resource', $resource);
 
                 Route::get('/tab-badges', [RelationManagerController::class, 'tabBadges'])

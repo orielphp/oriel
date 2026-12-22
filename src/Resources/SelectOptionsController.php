@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Resources;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Oriel\Oriel\Schema\Support\OptionsRequest;
 
 /**
  * The generic resource options route: a read-only GET that rebuilds the resource's schemas per
@@ -28,21 +29,22 @@ final class SelectOptionsController
 
         $resource::enterParentBoundary();
 
-        $field = $request->route('field');
+        $asked = OptionsRequest::from($request);
 
-        abort_unless(is_string($field) && $field !== '', 404);
+        abort_unless($asked !== null, 404);
 
-        $search = $request->query('search');
         $record = $request->route('record');
         $rowAction = $request->query('action');
         $row = $request->query('row');
 
         $pairs = $resource::searchOptions(
-            $field,
-            is_string($search) ? trim($search) : '',
+            $asked->field,
+            $asked->search,
             is_string($record) ? $record : null,
             is_string($rowAction) ? $rowAction : null,
             is_string($row) ? $row : null,
+            $asked->state,
+            $asked->labels,
         );
 
         abort_if($pairs === null, 404);
