@@ -509,3 +509,34 @@ it('scopes a relationship picker in a relationship repeater by its row, in the t
         ->and($validates(1, 1))->toBeFalse()
         ->and($validates(2, 2))->toBeFalse();
 });
+
+it('keeps an item select searchable through a reactive round trip, with the row\'s chosen value', function (): void {
+    $state = [...ioState(), 'lines' => [['category' => 'first', 'product' => 'p1'], ['category' => 'second', 'product' => 'p2']]];
+
+    $envelope = $this->post('/io/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => [Page::REACTIVE_FORM_KEY => 'io', 'state' => $state, 'updated' => 'region']], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => 'envelope',
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.envelope');
+
+    $selects = [];
+    $walk = function (array $node) use (&$walk, &$selects): void {
+        if (in_array($node['props']['name'] ?? null, ['lines.0.product', 'lines.*.product'], true)) {
+            $selects[$node['props']['name']] = $node['props'];
+        }
+
+        foreach (array_filter($node, is_array(...)) as $child) {
+            $walk($child);
+        }
+    };
+    $walk($envelope);
+
+    // The browser keeps its own rows, so the redraw carries the first row and the template that
+    // every other row is drawn from: both still post.
+    expect(array_keys($selects))->toEqualCanonicalizing(['lines.0.product', 'lines.*.product']);
+
+    foreach ($selects as $props) {
+        expect($props['optionsPost'])->toBeTrue()->and($props['optionsUrl'])->toBe(IO_URL);
+    }
+});
