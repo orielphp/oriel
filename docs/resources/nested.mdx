@@ -134,6 +134,31 @@ Outside a nested route, with no parent in the arguments, `getUrl()` throws rathe
 
 `ProjectWorkItemResource::getParentRecord()` returns the parent the current route names, or `null` outside a nested route. When a field depends on the parent, read it in `form()`, `table()` or a closure.
 
+## Linking to the list
+
+`getUrl()` with no page name answers the parent's relation surface, not the child's own list. It picks, in order, the parent page that `getParentPageName()` names, the parent's view page, its edit page, its index page, and last the child's own list. The view and edit pages carry a `relation` query value naming the relationship:
+
+```php
+use App\Models\Project;
+use App\Resources\ProjectWorkItemResource;
+
+$project = Project::findOrFail(7);
+$tasks = ProjectWorkItemResource::getUrl(parameters: ['project' => $project]);
+
+return redirect($tasks);
+```
+
+To point at a [related records page](/resources/sub-navigation#a-page-for-a-relationship), declare the page on the parent and name it on the child:
+
+```php app/Resources/ProjectWorkItemResource.php
+public static function getParentPageName(): ?string
+{
+    return 'work-items';
+}
+```
+
+`getUrl('index', [...])` still answers the child's own list. `getIndexUrl()` is the same call as `getUrl()` with no page name.
+
 ## Authorizing the parent
 
 Every page and route of a nested resource resolves the parent first, through the parent resource's own record lookup. Nothing of the child is read before that:
@@ -226,7 +251,9 @@ The manager follows the same chain. A wrong parent is a 404, and a refused one a
 - `getParentRecord(): ?Model` The parent the current route names.
 - `getRoutePrefix(): string` The default route prefix, the parent's registered prefix, the parent parameter and the slug.
 - `routes(?string $prefix = null, array $except = []): void` Registers the routes. The prefix must contain the parent parameter.
-- `getUrl(string $page = 'index', array $parameters = []): string` A page url, taking the parent from the arguments or the request.
+- `getUrl(?string $page = null, array $parameters = []): string` A page url, taking the parent from the arguments or the request. No page name answers `getIndexUrl()`.
+- `getIndexUrl(array $parameters = []): string` The parent's relation surface for a nested resource, else the resource's own list.
+- `getParentPageName(): ?string` The parent page that stands for this resource's list. Defaults to `null`.
 - `routeUrl(string $name, array $parameters = [], ?Model $parent = null): string` A named route url, taking the parent as an argument too.
 - `getTable(?Model $parent = null): Table` The list table scoped to the parent.
 - `authorizeAsParent(Model $parent): void` Called on the parent resource to decide who may reach its children. Defaults to `view` or `update`.

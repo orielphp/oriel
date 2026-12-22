@@ -97,6 +97,9 @@ abstract class Resource
      * The relationship on the PARENT model that holds this resource's records. Defaults to the
      * plural camel case of the model's basename.
      */
+    /** v5's `->page()` on the parent registration: the page of the parent that stands for this resource's list. */
+    protected static ?string $parentPage = null;
+
     protected static ?string $parentRelationship = null;
 
     /**
@@ -973,13 +976,18 @@ abstract class Resource
     }
 
     /**
-     * A page URL by name, relative like every URL the wire carries. v5's null-means-index default
-     * is spelled 'index', since there is no panel indirection.
+     * A page URL by name, relative like every URL the wire carries. With no name it is v5's
+     * `getIndexUrl()`: a nested resource's index is its parent's relation surface, where an own
+     * `'index'` is the child's list route.
      *
      * @param  array<string, mixed>  $parameters
      */
-    public static function getUrl(string $page = 'index', array $parameters = []): string
+    public static function getUrl(?string $page = null, array $parameters = []): string
     {
+        if ($page === null) {
+            return static::getIndexUrl($parameters);
+        }
+
         // Validated against the pages this resource declares, so a suppressed page fails here with
         // the known list rather than as a RouteNotFoundException in route().
         $pages = array_keys(static::getPages());
@@ -993,6 +1001,44 @@ abstract class Resource
         }
 
         return static::routeUrl($page, $parameters);
+    }
+
+    /**
+     * v5's `getIndexUrl()` (`CanGenerateUrls.php`): a nested resource's index is the parent's relation
+     * surface, the page `getParentPageName()` names, else the parent's view page and then its edit
+     * page naming the relation, then the parent's index; with none of them, the child's own list.
+     *
+     * @param  array<string, mixed>  $parameters
+     */
+    public static function getIndexUrl(array $parameters = []): string
+    {
+        if (! static::isNested()) {
+            return static::getUrl('index', $parameters);
+        }
+
+        $parent = static::getParentResource();
+        $name = static::getParentRouteParameterName();
+        $record = $parameters[$name] ?? self::requireParentRecord('build the index url');
+        unset($parameters[$name]);
+        $page = static::getParentPageName();
+
+        if ($page !== null && $parent::hasPage($page)) {
+            return $parent::getUrl($page, [...$parameters, 'record' => $record]);
+        }
+
+        foreach (['view', 'edit'] as $fallback) {
+            if ($parent::hasPage($fallback)) {
+                return $parent::getUrl($fallback, ['relation' => static::getParentRelationshipName(), ...$parameters, 'record' => $record]);
+            }
+        }
+
+        return $parent::hasPage('index') ? $parent::getUrl('index', $parameters) : static::getUrl('index', [...$parameters, $name => $record]);
+    }
+
+    /** v5's `ParentResourceRegistration::page()`: the parent's page that stands for this resource's list. */
+    public static function getParentPageName(): ?string
+    {
+        return static::$parentPage;
     }
 
     /**
