@@ -735,9 +735,11 @@ final class Form extends Component
     private function resolveSelectsUsing(array $components, string $model): void
     {
         foreach ($components as $component) {
-            // A row of a list that is not a relationship is the form's own state, so its
-            // relationship fields resolve on the form's model, as v5's do.
-            if (($component instanceof Repeater && ! $component->hasRelationship()) || $component instanceof Builder) {
+            // A row's relationship fields resolve on what the row is, as v5's do: the related
+            // record for a relationship repeater, otherwise the form's own state and model.
+            if ($component instanceof Repeater) {
+                $this->resolveSelectsUsing($component->itemTemplateComponents(), $component->itemModelFor($model));
+            } elseif ($component instanceof Builder) {
                 $this->resolveSelectsUsing($component->itemTemplateComponents(), $model);
             }
 

@@ -1086,3 +1086,17 @@ it('names the picker when it sits inside a deferred region', function (): void {
     expect(invokePage($page, $request)['rescuedProps'])->toBe(['regions.picker']);
     Exceptions::assertReported(fn (LogicException $e): bool => str_contains($e->getMessage(), 'modal table select "category_id" sits inside a deferred region'));
 });
+
+it('resolves a relationship select in a plain repeater or builder on the form\'s model', function (Closure $list, Closure $row): void {
+    $select = fn (): Select => Select::make('category_id')->relationship('category', 'name');
+    $form = fn (): Form => mtsForm([$list($select())])->fill(['rows' => [$row(1)]]);
+
+    $item = $form()->toNode()['children'][0]['children'][0];
+
+    expect(array_column($item['children'][0]['props']['options'], 'label'))->toBe(['Astronomy', 'Biology', 'Chemistry'])
+        ->and(mtsValidates($form(), ['rows' => [$row(2)]]))->toBeTrue()
+        ->and(mtsValidates($form(), ['rows' => [$row(999)]]))->toBeFalse();
+})->with([
+    'a repeater' => [fn (Select $select): Repeater => Repeater::make('rows')->schema([$select]), fn (int $id): array => ['category_id' => $id]],
+    'a builder block' => [fn (Select $select): Builder_ => Builder_::make('rows')->blocks([Block::make('row')->schema([$select])]), fn (int $id): array => ['type' => 'row', 'data' => ['category_id' => $id]]],
+]);

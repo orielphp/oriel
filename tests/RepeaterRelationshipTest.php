@@ -20,6 +20,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Enums\Operation;
 
 /**
@@ -90,6 +91,12 @@ class RrTask extends Model
     {
         return $this->belongsTo(RrProject::class, 'project_id');
     }
+
+    /** @return BelongsToMany<RrTag, $this> */
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(RrTag::class, 'rr_task_tag', 'task_id', 'tag_id');
+    }
 }
 
 class RrTag extends Model
@@ -117,6 +124,11 @@ beforeEach(function (): void {
     Schema::create('rr_tags', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
+    });
+
+    Schema::create('rr_task_tag', function (Blueprint $table): void {
+        $table->foreignId('task_id');
+        $table->foreignId('tag_id');
     });
 
     Schema::create('rr_comments', function (Blueprint $table): void {
@@ -985,4 +997,40 @@ it('lists and fills a relationship repeater placed in another repeater\'s state 
         ->and(array_column($inner->toNode()['children'], 'type'))->toBe(['repeater-item', 'repeater-item', 'repeater-item'])
         // POSITIVE CONTROL: the same repeater placed in a field's slot is found.
         ->and(array_keys(Form::make('/q')->schema([TextInput::make('owner')->belowErrorMessage([rrRepeater()])])->relationshipState($ours)))->toBe(['tasks']);
+});
+
+/** A row holding its own record's relation, narrowed by what that row says. */
+function rrTaggedForm(RrProject $project): Form
+{
+    return Form::make('/x')->model(RrProject::class)->record($project)->operation(Operation::Edit)->schema([
+        Repeater::make('tasks')->relationship('tasks')->schema([
+            TextInput::make('title'),
+            Select::make('tags')->multiple()->relationship('tags', 'name', fn (Builder $query, Get $get) => $query->where('name', 'like', $get('title').'%')),
+        ]),
+    ]);
+}
+
+it('saves and fills a relationship select in a row through that row\'s own record, under that row\'s scope', function (): void {
+    [$ours, , $a, $b] = rrSeed();
+    [$alpha, $beta] = [RrTag::create(['name' => 'Alpha tag']), RrTag::create(['name' => 'Beta tag'])];
+    $rows = [
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha', 'tags' => [$alpha->id]],
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta', 'tags' => [$beta->id]],
+        ['title' => 'Alpha', 'tags' => [$alpha->id]],
+    ];
+    $validates = fn (array $items): bool => Validator::make(['tasks' => $items], rrTaggedForm($ours)->getValidationRules(rrRequest($items)))->passes();
+
+    expect($validates($rows))->toBeTrue()
+        ->and($validates([[...$rows[0], 'tags' => [$beta->id]]]))->toBeFalse();
+
+    rrTaggedForm($ours)->saveRelationships($ours, ['tasks' => $rows]);
+
+    expect($a->tags()->pluck('rr_tags.id')->all())->toBe([$alpha->id])
+        ->and($b->tags()->pluck('rr_tags.id')->all())->toBe([$beta->id])
+        ->and($ours->tasks()->orderBy('id')->get()->last()->tags()->pluck('rr_tags.id')->all())->toBe([$alpha->id]);
+
+    expect(rrTaggedForm($ours)->relationshipState($ours)['tasks'][1])->toMatchArray(['title' => 'Beta', 'tags' => [$beta->id]]);
+
+    $filled = rrTaggedForm($ours)->fillRelationships($ours)->toNode();
+    expect($filled['children'][0]['children'][1]['children'][1]['props']['default'])->toBe([$beta->id]);
 });

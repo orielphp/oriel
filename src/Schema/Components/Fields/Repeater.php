@@ -261,7 +261,15 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
             }
         }
 
+        // Set first: a row's clone is built from the held rows.
         $this->itemState = $rows;
+        $filled = [];
+
+        foreach ($records as $record) {
+            $filled[] = [...$rows[count($filled)], ...$this->rowRelationState(count($filled), $record)];
+        }
+
+        $this->itemState = $filled;
 
         return $this;
     }
@@ -717,6 +725,17 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         }
 
         return $this->itemRecords;
+    }
+
+    /**
+     * @internal
+     *
+     * @param  class-string<Model>  $model
+     * @return class-string<Model>
+     */
+    public function itemModelFor(string $model): string
+    {
+        return $this->hasRelationship() ? $this->resolveRelation(new $model)->getRelated()::class : $model;
     }
 
     /** @return class-string<Model>|null */

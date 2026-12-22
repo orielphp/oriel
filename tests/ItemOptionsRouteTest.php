@@ -2,13 +2,17 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User as AuthUser;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Pages\CreateRecord;
@@ -19,7 +23,8 @@ use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Builder\Block;
-use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\Builder as FormBuilder;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -40,20 +45,19 @@ class IoLine extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+
+    /** @return BelongsTo<IoOrder, $this> */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(IoOrder::class, 'product');
+    }
 }
 
-class IoOrder extends Model
+class IoOrdersTable
 {
-    protected $table = 'io_orders';
-
-    protected $guarded = [];
-
-    public $timestamps = false;
-
-    /** @return HasMany<IoLine, $this> */
-    public function lines(): HasMany
+    public static function configure(Table $table): Table
     {
-        return $this->hasMany(IoLine::class, 'order_id');
+        return $table->columns([TextColumn::make('name')]);
     }
 }
 
@@ -98,7 +102,7 @@ class IoPage extends Page
                     ioSearch(),
                 ]),
                 Repeater::make('tags')->simple(ioSearch('tag')),
-                Builder::make('content')->blocks([
+                FormBuilder::make('content')->blocks([
                     Block::make('row')->schema([TextInput::make('category'), ioSearch()]),
                     Block::make('other')->schema([TextInput::make('category')]),
                 ]),
@@ -159,6 +163,40 @@ class IoOrderResource extends Resource
                     Repeater::make('rows')->schema([TextInput::make('category'), ioSearch()]),
                 ]),
             ]);
+    }
+}
+
+/** A relationship picker whose scope reads its row: the row's region field and the row's own record. */
+class IoPickResource extends IoOrderResource
+{
+    protected static ?string $slug = 'io-picks';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            Repeater::make('lines')->relationship()->schema([
+                TextInput::make('category'),
+                ModalTableSelect::make('product')->tableConfiguration(IoOrdersTable::class)
+                    ->relationship('owner', 'name', fn (Builder $query, Get $get, ?Model $record) => $query
+                        ->where('region', $get('category'))
+                        ->whereKeyNot($record?->getAttribute('product') ?? 0)),
+            ]),
+        ]);
+    }
+}
+
+class IoOrder extends Model
+{
+    protected $table = 'io_orders';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return HasMany<IoLine, $this> */
+    public function lines(): HasMany
+    {
+        return $this->hasMany(IoLine::class, 'order_id');
     }
 }
 
@@ -226,6 +264,7 @@ beforeEach(function (): void {
 
     Page::route('io', IoPage::class);
     IoOrderResource::routes();
+    IoPickResource::routes();
     IoLinesRelationManager::routes(IoOrderResource::class);
 });
 
@@ -450,4 +489,23 @@ describe('a resource', function (): void {
         expect(ioLabels(ioPost('/io-orders/1/lines/options/parts.%2A.product', 'parts.0.product', $state)))->toBe(['part|||-|create|-|q'])
             ->and(ioLabels(ioPost('/io-orders/1/lines/options/parts.%2A.product?row=11', 'parts.0.product', $state)))->toBe(['part|||-|edit|11|q']);
     });
+});
+
+it('scopes a relationship picker in a relationship repeater by its row, in the table and in validation alike', function (): void {
+    $state = ['lines' => [['category' => 'us', '__key' => 11], ['category' => 'eu']]];
+    $ask = fn (string $row): array => array_column(test()->postJson('/io-picks/options/lines.%2A.product/1', ['path' => $row, 'table' => true, Page::REACTIVE_KEY => ['state' => $state]])->assertOk()->json('table.props.rows'), '_key');
+
+    // The first row edits line 11, whose own pick (1) its modifyQueryUsing leaves out.
+    IoLine::whereKey(11)->update(['product' => '1']);
+    expect($ask('lines.0.product'))->toBe(['2'])
+        ->and($ask('lines.1.product'))->toBe(['1']);
+
+    $validates = fn (int $first, int $second): bool => Validator::make(
+        $data = ['lines' => [['category' => 'us', 'product' => $first, '__key' => 11], ['category' => 'eu', 'product' => $second]]],
+        IoPickResource::prepareForm(IoPickResource::form(Form::make()))->record(IoOrder::find(1))->getValidationRules(Request::create('/io-picks/1', 'PUT', $data)),
+    )->passes();
+
+    expect($validates(2, 1))->toBeTrue()
+        ->and($validates(1, 1))->toBeFalse()
+        ->and($validates(2, 2))->toBeFalse();
 });

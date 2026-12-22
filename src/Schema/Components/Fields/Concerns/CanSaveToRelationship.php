@@ -12,11 +12,13 @@ use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use Illuminate\Database\Eloquent\Relations\MorphOneOrMany;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Support\GroupedScope;
 
 /**
@@ -132,9 +134,58 @@ trait CanSaveToRelationship
             }
         }
 
-        return array_values($this->relatedRecords($parent)
-            ->map(static fn (Model $record): array => [...array_intersect_key($record->attributesToArray(), $names), self::RECORD_KEY => $record->getKey()])
+        return array_values($this->relatedRecords($parent)->values()
+            ->map(fn (Model $record, int $index): array => [
+                ...array_intersect_key($record->attributesToArray(), $names),
+                ...$this->rowRelationState($index, $record),
+                self::RECORD_KEY => $record->getKey(),
+            ])
             ->all());
+    }
+
+    /**
+     * The values of a row's fields that save through their own relation, read from its record.
+     *
+     * @internal
+     *
+     * @return array<string, mixed>
+     */
+    public function rowRelationState(int $index, Model $record): array
+    {
+        $state = [];
+
+        foreach ($this->rowRelationFields((string) $index, $record->attributesToArray(), $record::class) as $name => $field) {
+            $state[$name] = $field->stateFromRelationship($record);
+        }
+
+        return $state;
+    }
+
+    /**
+     * A row's fields that save through their own relation, by name, bound to that row so their
+     * closures read it.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  class-string<Model>  $model
+     * @return array<string, CanSaveThroughRelationship&Field>
+     */
+    private function rowRelationFields(string $index, array $row, string $model): array
+    {
+        $fields = [];
+
+        foreach ($this->itemSchemaFor($index, $row)->subtreeComponents() as $component) {
+            if (! $component instanceof CanSaveThroughRelationship || ! $component instanceof Field || ! is_string($name = $component->propValue('name'))) {
+                continue;
+            }
+
+            $component->resolveUsingModel($model);
+
+            if ($component->savesThroughRelationship() && ! $component->isDisabled() && $component->isDehydrated()) {
+                $fields[Str::afterLast($name, '.')] = $component;
+            }
+        }
+
+        return $fields;
     }
 
     /**
@@ -257,7 +308,9 @@ trait CanSaveToRelationship
         $field = $this->fieldName() ?? '';
         $scoped = $this->scopedQuery($relation, $parent);
 
-        DB::connection($relation->getRelated()->getConnectionName())->transaction(function () use ($relation, $scoped, $rows, $keyName, $orderColumn, $deletable, $addable, $field): void {
+        $related = $relation->getRelated()::class;
+
+        DB::connection($relation->getRelated()->getConnectionName())->transaction(function () use ($relation, $scoped, $rows, $keyName, $orderColumn, $deletable, $addable, $field, $related): void {
             $existing = self::existingByKey($scoped->get(), $keyName);
             $claimed = self::claimedKeys($rows);
 
@@ -285,6 +338,11 @@ trait CanSaveToRelationship
                 $key = $row[self::RECORD_KEY] ?? null;
                 unset($row[self::RECORD_KEY]);
 
+                // Held out of the attributes, then written through the row record's own relation.
+                $relations = $this->rowRelationFields((string) $position, $row, $related);
+                $through = array_intersect_key($row, $relations);
+                $row = array_diff_key($row, $relations);
+
                 if ($orderColumn !== null) {
                     $row[$orderColumn] = $sequence[$position];
                 }
@@ -295,11 +353,13 @@ trait CanSaveToRelationship
                     // Only changed rows are written: fill() then save() on a clean model issues no
                     // query.
                     $record->fill($row)->save();
-
-                    continue;
+                } else {
+                    $record = $relation->create($row);
                 }
 
-                $relation->create($row);
+                foreach ($through as $name => $value) {
+                    $relations[$name]->saveRelationship($record, $value);
+                }
             }
         });
     }
