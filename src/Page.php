@@ -2465,7 +2465,15 @@ abstract class Page implements HasMiddleware
         }
 
         foreach ($components as $component) {
-            foreach ($component->subtreeComponents() as $descendant) {
+            $descendants = $component->subtreeComponents();
+
+            foreach ($descendants as $descendant) {
+                if ($descendant instanceof Table) {
+                    array_push($descendants, ...self::pickerTablesInActions($descendant));
+                }
+            }
+
+            foreach ($descendants as $descendant) {
                 // Document order puts a form or an action before everything inside it. Their
                 // refusals run here too, not only at serialization: one inside a withheld
                 // container first serializes on the follow-up, as a 500, and a container an action
@@ -2500,7 +2508,7 @@ abstract class Page implements HasMiddleware
 
                 $key = $this->guardDeferredNode($descendant, $inDeferredRegion);
 
-                if (isset($deferred[$key])) {
+                if (isset($deferred[$key]) && $deferred[$key] !== $descendant) {
                     throw new LogicException(sprintf(
                         'Two deferred nodes in one scope share the key "%s". The renderer asks for a deferred node by its key, so each needs its own. The check covers one scope, the page\'s content or one region, because a region\'s content is built on its own request.',
                         $key,
@@ -2533,6 +2541,34 @@ abstract class Page implements HasMiddleware
                 $tab->withholdBadge();
             }
         }
+    }
+
+    /**
+     * The tables of the pickers in a table's own actions, which the walk does not enter.
+     *
+     * @return list<Table>
+     */
+    private static function pickerTablesInActions(Table $table): array
+    {
+        $tables = [];
+
+        foreach ($table->actionSearchChildren() as $child) {
+            foreach ($child->subtreeComponents() as $action) {
+                if (! $action instanceof Action) {
+                    continue;
+                }
+
+                $action->giveModalFieldsContext();
+
+                foreach ($action->subtreeComponents() as $member) {
+                    if ($member instanceof Table) {
+                        $tables[] = $member;
+                    }
+                }
+            }
+        }
+
+        return $tables;
     }
 
     /**

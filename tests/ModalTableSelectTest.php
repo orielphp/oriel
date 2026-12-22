@@ -607,6 +607,55 @@ it('withholds the table of a picker inside an action modal and serves it when th
         ->and(array_column($rows, '_label'))->toBe(['Category 1', 'Category 2', 'Category 3']);
 });
 
+it('withholds the table of a picker inside a table\'s header action, as on a relation manager', function (): void {
+    $page = new class extends Page
+    {
+        protected function content(): array
+        {
+            return [Table::make('t')->records(fn (): array => [])->columns([TextColumn::make('name')])->headerActions([Action::make('Assign')->key('assign')->action('/assign')->schema([
+                ModalTableSelect::make('category_id')->label('Category')->tableConfiguration(MtsQueriedCategoriesTable::class)->getOptionLabelUsing(fn (mixed $value): string => 'Category '.$value),
+            ])])];
+        }
+    };
+
+    $key = 'category-id-table-select';
+    $table = static function (array $envelope) use ($key): array {
+        $walk = static function (array $node) use (&$walk, $key): ?array {
+            if (($node['type'] ?? null) === 'table' && ($node['props']['id'] ?? null) === $key) {
+                return $node;
+            }
+
+            foreach ($node as $value) {
+                $found = is_array($value) ? $walk($value) : null;
+
+                if ($found !== null) {
+                    return $found;
+                }
+            }
+
+            return null;
+        };
+
+        return $walk($envelope) ?? throw new RuntimeException('No picker table in the envelope.');
+    };
+
+    $first = Request::create('/', 'GET', server: ['HTTP_X_INERTIA' => 'true']);
+    app()->instance('request', $first);
+    $initial = invokePage($page, $first)['props']['envelope'];
+
+    expect($table($initial)['props']['withheld'] ?? null)->toBe('load')
+        ->and($table($initial)['props'])->not->toHaveKey('rows');
+
+    $follow = Request::create('/', 'GET', server: ['HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_PARTIAL_DATA' => 'envelope', 'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'OrielPage', 'HTTP_X_ORIEL_LOADED' => $key]);
+    app()->instance('request', $follow);
+
+    $rows = $table(invokePage($page, $follow)['props']['envelope'])['props']['rows'];
+
+    // A picker with no relationship labels a picked row through its own getOptionLabelUsing().
+    expect(array_column($rows, '_key'))->toBe(['1', '2', '3'])
+        ->and(array_column($rows, '_label'))->toBe(['Category 1', 'Category 2', 'Category 3']);
+});
+
 it('refuses tableSelect(), MorphTo, a one relation under multiple(), and a nested name', function (): void {
     expect(fn () => mtsCategoryPicker()->tableSelect(fn () => null))->toThrow(LogicException::class, 'no TableSelect component')
         ->and(fn () => mtsNode(ModalTableSelect::make('subject')->relationship('subject', 'name')->tableConfiguration(MtsCategoriesTable::class)))->toThrow(InvalidArgumentException::class, 'MorphTo')
