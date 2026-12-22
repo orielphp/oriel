@@ -770,7 +770,7 @@ abstract class RelationManager
      * answers, under Edit against a `row` resolved through the parent, else under Create, then the
      * table's filters. Null when nothing carries the field, so the route 404s.
      *
-     * @return list<array{value: mixed, label: mixed}>|null
+     * @return list<array{value: mixed, label: mixed}>|array{table: array<string, mixed>}|null
      */
     public static function searchOptions(Model $parent, string $field, string $search, ?string $rowAction = null, ?string $row = null, ?FormState $state = null, bool $labels = false): ?array
     {

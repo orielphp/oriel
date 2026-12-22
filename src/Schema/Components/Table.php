@@ -21,6 +21,7 @@ use Oriel\Oriel\Schema\Columns\ColumnGroup;
 use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanBeStackedOnMobile;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanBeStriped;
@@ -2460,7 +2461,7 @@ final class Table extends Component implements DefersLoading
     }
 
     /** Null makes the route 404. The field receives the table's model first. */
-    public function findAsyncSelect(string $name, ?FormState $state = null): ?Select
+    public function findAsyncSelect(string $name, ?FormState $state = null): Select|ModalTableSelect|null
     {
         if ($this->query !== null) {
             foreach ($this->actionSchemaSelects() as $select) {
@@ -2780,7 +2781,7 @@ final class Table extends Component implements DefersLoading
      * its modal is drawn: null for an unknown action, a key the query does not return, or a row
      * the action is hidden on, so a forged or foreign row 404s as the modal would refuse to open.
      *
-     * @return list<array{value: mixed, label: mixed}>|null
+     * @return list<array{value: mixed, label: mixed}>|array{table: array<string, mixed>}|null
      */
     public function searchRowOptions(string $actionKey, ?string $row, string $field, string $search, ?FormState $state = null, bool $labels = false): ?array
     {
@@ -2814,7 +2815,7 @@ final class Table extends Component implements DefersLoading
         return $select->answerOptions($search, $labels);
     }
 
-    public function findRowAsyncSelect(string $actionKey, string $field): ?Select
+    public function findRowAsyncSelect(string $actionKey, string $field): Select|ModalTableSelect|null
     {
         $action = $this->findRecordAction($actionKey);
 
@@ -2823,8 +2824,8 @@ final class Table extends Component implements DefersLoading
         }
 
         if ($this->query !== null) {
-            foreach ($this->answerableSelectsIn($action->componentChildren()) as $select) {
-                $select->resolveUsingModel($this->query->getModel()::class);
+            foreach ($this->relationshipFieldsIn($action->componentChildren()) as $relationshipField) {
+                $relationshipField->resolveUsingModel($this->query->getModel()::class);
             }
         }
 

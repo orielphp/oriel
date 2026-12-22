@@ -735,6 +735,12 @@ final class Form extends Component
     private function resolveSelectsUsing(array $components, string $model): void
     {
         foreach ($components as $component) {
+            // A row of a list that is not a relationship is the form's own state, so its
+            // relationship fields resolve on the form's model, as v5's do.
+            if (($component instanceof Repeater && ! $component->hasRelationship()) || $component instanceof Builder) {
+                $this->resolveSelectsUsing($component->itemTemplateComponents(), $model);
+            }
+
             if ($component instanceof CanSaveThroughRelationship) {
                 $component->resolveUsingModel($model);
 
@@ -791,7 +797,7 @@ final class Form extends Component
     }
 
     /** Null makes the route 404. */
-    public function findAsyncSelect(string $name): ?Select
+    public function findAsyncSelect(string $name): Select|ModalTableSelect|null
     {
         return $this->answerableAsyncSelect($this->componentChildren(), $name);
     }
@@ -1037,12 +1043,9 @@ final class Form extends Component
                 : 'A layout inside a form may defer its content, but deferring inside a repeater item, a builder block or a wizard step is not built yet, because each needs its own addressing and its own answer for a submit sent before it arrives';
 
             foreach (array_slice($component->reactiveComponents(), 1) as $descendant) {
-                if ($descendant instanceof ModalTableSelect && $surface === 'an option form') {
-                    throw new LogicException(sprintf('The modal table select "%s" sits inside an option form. Its table loads on the page\'s own requests, which no modal mounted outside the page receives, so it is not supported there yet.', $descendant->getName()));
-                }
-
-                if ($descendant instanceof ModalTableSelect && $surface !== 'a wizard step' && $descendant->needsItsOwnTable()) {
-                    throw new LogicException(sprintf('The modal table select "%s" sits inside %s and declares a tableArguments() closure or ignoreRelatedRecords(). Its table\'s requests carry no form state, so every item shares one table: pass tableArguments() an array and leave ignoreRelatedRecords() off.', $descendant->getName(), $surface));
+                // A row's table is posted for, so without a route nothing answers it.
+                if ($descendant instanceof ModalTableSelect && ($surface === 'a repeater item' || $surface === 'a builder block') && ! $descendant->postsItsTable()) {
+                    throw new LogicException($descendant->noRouteMessage());
                 }
 
                 if ($descendant instanceof DefersLoading && ! $descendant instanceof Table && ! ($descendant instanceof Step && $surface === 'a wizard step') && $descendant->declaresLoadingDeferral()) {

@@ -15,20 +15,25 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Http\SchemaFormRequest;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\Fields\Builder as Builder_;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 
@@ -227,6 +232,11 @@ beforeEach(function (): void {
         $table->string('name');
     });
 
+    Schema::create('mts_post_tag', function (Blueprint $table): void {
+        $table->foreignId('post_id');
+        $table->foreignId('tag_id');
+    });
+
     MtsCategory::insert([
         ['id' => 1, 'name' => 'Astronomy', 'code' => 'AST', 'active' => true],
         ['id' => 2, 'name' => 'Biology', 'code' => 'BIO', 'active' => true],
@@ -248,9 +258,9 @@ beforeEach(function (): void {
     ]);
 });
 
-function mtsCategoryPicker(): ModalTableSelect
+function mtsCategoryPicker(string $name = 'category_id'): ModalTableSelect
 {
-    return ModalTableSelect::make('category_id')
+    return ModalTableSelect::make($name)
         ->label('Category')
         ->relationship('category', 'name')
         ->tableConfiguration(MtsCategoriesTable::class);
@@ -693,71 +703,171 @@ function mtsItemPicker(): ModalTableSelect
         ->scopeQueryUsing(fn (Builder $query): Builder => $query->where('active', true));
 }
 
-/**
- * Every table node in the tree, by the order drawn.
- *
- * @return list<array<string, mixed>>
- */
-function mtsTables(array $node): array
+/** Scopes by the arguments a row hands it, and echoes the rest into a column label. */
+class MtsArgsTable
 {
-    if (($node['type'] ?? null) === 'table') {
-        return [$node];
-    }
+    public static function configure(Table $table): Table
+    {
+        $arguments = $table->getArguments();
 
-    return array_merge([], ...array_values(array_map(mtsTables(...), array_filter($node, is_array(...)))));
+        return $table
+            ->query(MtsCategory::query()->where('code', $arguments['code'] ?? '-'))
+            ->columns([TextColumn::make('name')->label($arguments['seen'] ?? 'Name')->searchable()->sortable()]);
+    }
 }
 
-/** @return list<array<string, mixed>> the tables of a page's envelope, loaded the keys named */
-function mtsPageTables(Closure $content, ?string $loaded = null): array
+/** A picker whose table differs from row to row. */
+function mtsRowPicker(string $name = 'category_id'): ModalTableSelect
 {
-    $page = new class($content) extends Page
+    return ModalTableSelect::make($name)
+        ->tableConfiguration(MtsArgsTable::class)
+        ->tableArguments(fn (Get $get, mixed $state, ?string $operation, mixed $record): array => [
+            'code' => $get('code'),
+            'seen' => implode('|', [(string) $get('../../region'), is_scalar($state) ? (string) $state : '-', (string) $operation, $record instanceof Model ? (string) $record->getKey() : '-']),
+        ]);
+}
+
+/** The page the picker requests post to; each test says what it draws. */
+class MtsPickPage extends Page
+{
+    public static ?Closure $build = null;
+
+    protected function content(): array
     {
-        public function __construct(private Closure $build) {}
+        return (self::$build)();
+    }
+}
 
-        protected function content(): array
-        {
-            return ($this->build)();
+/**
+ * Every node of the tree matching the test, by the order drawn.
+ *
+ * @param  Closure(array<array-key, mixed>): bool  $matches
+ * @return list<array<array-key, mixed>>
+ */
+function mtsNodes(array $node, Closure $matches): array
+{
+    $found = $matches($node) ? [$node] : [];
+
+    foreach ($node as $child) {
+        if (is_array($child)) {
+            array_push($found, ...mtsNodes($child, $matches));
         }
-    };
-
-    $server = ['HTTP_X_INERTIA' => 'true'];
-
-    if ($loaded !== null) {
-        $server += ['HTTP_X_INERTIA_PARTIAL_DATA' => 'envelope', 'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'OrielPage', 'HTTP_X_ORIEL_LOADED' => $loaded];
     }
 
-    $request = Request::create('/', 'GET', server: $server);
-    app()->instance('request', $request);
+    return $found;
+}
 
-    return mtsTables(invokePage($page, $request)['props']['envelope']);
+/** @return array{0: list<array<array-key, mixed>>, 1: list<array<array-key, mixed>>} the pickers' select nodes and the tables of the page */
+function mtsPickPage(Closure $content, ?string $loaded = null): array
+{
+    MtsPickPage::$build = $content;
+    Page::route('mts-picks', MtsPickPage::class);
+
+    $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'];
+
+    if ($loaded !== null) {
+        $headers += ['X-Inertia-Partial-Data' => 'envelope', 'X-Inertia-Partial-Component' => 'OrielPage', 'X-Oriel-Loaded' => $loaded];
+    }
+
+    $envelope = test()->get('/mts-picks', $headers)->assertOk()->json('props.envelope');
+
+    return [
+        mtsNodes($envelope, fn (array $node): bool => isset($node['props']['tablePost'])),
+        mtsNodes($envelope, fn (array $node): bool => ($node['type'] ?? null) === 'table'),
+    ];
+}
+
+/** @param  array<string, mixed>  $state */
+function mtsAsk(string $path, array $state, string $query = '', bool $table = true): TestResponse
+{
+    return test()->postJson('/mts-picks/_oriel/options/'.rawurlencode($path).$query, [
+        'path' => $path,
+        ...($table ? ['table' => true] : []),
+        Page::REACTIVE_KEY => ['state' => $state],
+    ]);
+}
+
+/** @return list<string> */
+function mtsRowKeys(TestResponse $response): array
+{
+    return array_column($response->assertOk()->json('table.props.rows'), '_key');
 }
 
 dataset('mts item containers', [
-    'a repeater' => [fn (): array => [mtsForm([Repeater::make('lines')->schema([mtsItemPicker()])])], 'lines-category-id-table-select'],
-    'a builder block' => [fn (): array => [mtsForm([Builder_::make('content')->blocks([Block::make('line')->schema([mtsItemPicker()])])])->fill(['content' => [['type' => 'line', 'data' => []]]])], 'content-category-id-line-table-select'],
-    'a repeater in an action modal' => [fn (): array => [Action::make('Assign')->key('assign')->action('/assign')->schema([Repeater::make('lines')->schema([mtsItemPicker()])])], 'lines-category-id-table-select'],
+    'a repeater' => [fn (): array => [mtsForm([Repeater::make('lines')->schema([mtsItemPicker()])])], 'lines.0.category_id', ['lines' => [['category_id' => null]]], 'category-id-table-select'],
+    'a builder block' => [fn (): array => [mtsForm([Builder_::make('content')->blocks([Block::make('line')->schema([mtsItemPicker()])])])->fill(['content' => [['type' => 'line', 'data' => []]]])], 'content.0.data.category_id', ['content' => [['type' => 'line', 'data' => []]]], 'category-id-table-select'],
+    'a repeater in an action modal' => [fn (): array => [Action::make('Assign')->key('assign')->action('/assign')->schema([Repeater::make('lines')->schema([mtsItemPicker()])])], 'lines.0.category_id', ['lines' => [[]]], 'category-id-table-select'],
 ]);
 
-it('withholds every item\'s picker table under one id, and serves them all when it is named loaded', function (Closure $content, string $key): void {
-    $first = mtsPageTables($content);
+it('draws no table for an item picker: the field says where to ask, and the answer is its row\'s', function (Closure $content, string $path, array $state, string $id): void {
+    [$pickers, $tables] = mtsPickPage($content);
 
-    expect($first)->not->toBeEmpty();
+    expect($tables)->toBe([])
+        ->and($pickers)->not->toBeEmpty()
+        ->and($pickers[0]['props']['tablePost'])->toContain('_oriel/options/');
 
-    foreach ($first as $table) {
-        expect($table['props']['id'])->toBe($key)
-            ->and($table['props']['withheld'] ?? null)->toBe('load')
-            ->and($table['props'])->not->toHaveKey('rows');
-    }
+    $query = str_contains($pickers[0]['props']['tablePost'], 'action=') ? '?action=assign' : '';
+    $answer = mtsAsk($path, $state, $query);
 
-    foreach (mtsPageTables($content, $key) as $table) {
-        expect(array_column($table['props']['rows'], '_key'))->toBe(['1', '2']);
-    }
+    expect($answer->assertOk()->json('table.props.id'))->toBe($id)
+        ->and($answer->json('table.props'))->not->toHaveKey('withheld')
+        ->and(mtsRowKeys($answer))->toBe(['1', '2']);
 })->with('mts item containers');
 
-it('keys two lists\' pickers apart, though the fields share a name', function (): void {
-    $tables = mtsPageTables(fn (): array => [mtsForm([Repeater::make('lines')->schema([mtsItemPicker()]), Repeater::make('extras')->schema([mtsItemPicker()])])]);
+it('keeps a closure free picker outside an item on the page\'s own deferred table', function (): void {
+    [$pickers, $tables] = mtsPickPage(fn (): array => [mtsForm([mtsCategoryPicker()])]);
 
-    expect(array_unique(array_map(fn (array $table): string => $table['props']['id'], $tables)))->toBe([0 => 'lines-category-id-table-select', 2 => 'extras-category-id-table-select']);
+    expect($pickers)->toBe([])
+        ->and($tables[0]['props']['withheld'] ?? null)->toBe('load')
+        ->and($tables[0]['props']['id'])->toBe('category-id-table-select');
+});
+
+it('resolves tableArguments() per row, with that row\'s $get, $state, $record and $operation', function (): void {
+    mtsPickPage(fn (): array => [mtsForm([TextInput::make('region'), Repeater::make('lines')->schema([TextInput::make('code'), mtsRowPicker()])], MtsPost::find(1))->operation('edit')]);
+    $state = ['region' => 'north', 'lines' => [['code' => 'AST', 'category_id' => 1], ['code' => 'BIO']]];
+
+    $first = mtsAsk('lines.0.category_id', $state);
+    $second = mtsAsk('lines.1.category_id', $state);
+
+    expect(mtsRowKeys($first))->toBe(['1'])
+        ->and(mtsRowKeys($second))->toBe(['2'])
+        ->and($first->json('table.props.columns.0.label'))->toBe('north|1|edit|1')
+        ->and($second->json('table.props.columns.0.label'))->toBe('north|-|edit|1');
+});
+
+it('answers a row added in the browser, and reads the table\'s search, sort and page from the query', function (): void {
+    mtsPickPage(fn (): array => [mtsForm([Repeater::make('lines')->schema([mtsItemPicker()])])]);
+    $state = ['lines' => [[], []]];
+    $ask = fn (string $query): TestResponse => mtsAsk('lines.1.category_id', $state, $query);
+
+    expect(mtsRowKeys($ask('')))->toBe(['1', '2'])
+        ->and(mtsRowKeys($ask('?category_id_table_select%5Bsearch%5D=bio')))->toBe(['2']);
+});
+
+it('resolves ignoreRelatedRecords() per row', function (): void {
+    MtsPost::find(1)->tags()->attach(1);
+    $picker = ModalTableSelect::make('tags')->multiple()->relationship('tags', 'name')->tableConfiguration(MtsCategoriesTable::class)
+        ->ignoreRelatedRecords(fn (Get $get): bool => (bool) $get('hide'))->getOptionLabelsUsing(fn (array $values): array => []);
+    mtsPickPage(fn (): array => [mtsForm([Repeater::make('lines')->schema([Toggle::make('hide'), $picker])], MtsPost::find(1))]);
+    $state = ['lines' => [['hide' => true], ['hide' => false]]];
+
+    expect(mtsRowKeys(mtsAsk('lines.0.tags', $state)))->toBe(['2', '3'])
+        ->and(mtsRowKeys(mtsAsk('lines.1.tags', $state)))->toBe(['1', '2', '3']);
+});
+
+it('resolves a tableArguments() closure reading $get outside an item too', function (): void {
+    [$pickers, $tables] = mtsPickPage(fn (): array => [mtsForm([TextInput::make('code'), mtsRowPicker()])]);
+
+    expect($tables)->toBe([])->and($pickers)->toHaveCount(1)
+        ->and(mtsRowKeys(mtsAsk('category_id', ['code' => 'BIO'])))->toBe(['2']);
+});
+
+it('validates each row\'s pick against that row\'s own scope', function (): void {
+    $form = fn (): Form => mtsForm([Repeater::make('lines')->schema([TextInput::make('code'), mtsRowPicker()])]);
+    $rows = fn (int $second): array => ['lines' => [['code' => 'AST', 'category_id' => 1], ['code' => 'BIO', 'category_id' => $second]]];
+
+    expect(mtsValidates($form(), $rows(2)))->toBeTrue()
+        ->and(mtsValidates($form(), $rows(1)))->toBeFalse();
 });
 
 it('refuses a key the scope leaves out, on the row that holds it, beside one it offers', function (): void {
@@ -767,14 +877,73 @@ it('refuses a key the scope leaves out, on the row that holds it, beside one it 
         ->and(mtsValidates($form(), ['lines' => [['category_id' => 1], ['category_id' => 3]]]))->toBeFalse();
 });
 
-it('refuses what one table for every item cannot hold, beside what it can', function (): void {
-    $refused = fn (ModalTableSelect $picker): Closure => fn () => mtsForm([Repeater::make('rows')->schema([$picker])])->refuseDeferredItemAndStepContainers();
+it('answers no table for a path that names no answerable picker', function (string $path): void {
+    mtsPickPage(fn (): array => [mtsForm([
+        Repeater::make('lines')->schema([TextInput::make('code'), mtsRowPicker(), mtsRowPicker('hidden_one')->hidden(), mtsRowPicker('disabled_one')->disabled()]),
+        Repeater::make('locked')->disabled()->schema([mtsRowPicker()]),
+        Repeater::make('gone')->hidden()->schema([mtsRowPicker()]),
+        Repeater::make('capped')->maxItems(1)->schema([mtsRowPicker()]),
+        Repeater::make('plain')->schema([Select::make('pick')->searchable()->getSearchResultsUsing(fn (): array => ['a' => 'A'])]),
+        mtsCategoryPicker(),
+    ])]);
+    $rows = [['code' => 'AST'], ['code' => 'BIO']];
+    $state = ['lines' => $rows, 'locked' => $rows, 'gone' => $rows, 'capped' => $rows, 'plain' => $rows];
 
-    expect($refused(mtsItemPicker()->tableArguments(fn (): array => [])))->toThrow(LogicException::class, 'every item shares one table')
-        ->and($refused(ModalTableSelect::make('tags')->multiple()->ignoreRelatedRecords()->tableConfiguration(MtsCategoriesTable::class)))->toThrow(LogicException::class, 'every item shares one table');
+    expect(mtsRowKeys(mtsAsk('lines.0.category_id', $state)))->toBe(['1'])
+        ->and(mtsRowKeys(mtsAsk('capped.0.category_id', $state)))->toBe(['1']);
 
-    $refused(mtsItemPicker()->tableArguments(['a' => 1]))();
-    mtsForm([mtsCategoryPicker(), TextInput::make('title')])->refuseDeferredItemAndStepContainers();
+    mtsAsk($path, $state)->assertNotFound();
+})->with([
+    'a row that was not posted' => 'lines.7.category_id',
+    'a row beyond maxItems()' => 'capped.1.category_id',
+    'a hidden field' => 'lines.0.hidden_one',
+    'a disabled field' => 'lines.0.disabled_one',
+    'a disabled list' => 'locked.0.category_id',
+    'a hidden list' => 'gone.0.category_id',
+    'a text input' => 'lines.0.code',
+    'a select' => 'plain.0.pick',
+    'no such field' => 'lines.0.nothing',
+    'a list' => 'lines.0',
+    'a picker served by the page itself' => 'category_id',
+]);
+
+it('keeps select and picker requests apart', function (): void {
+    mtsPickPage(fn (): array => [mtsForm([Repeater::make('lines')->schema([TextInput::make('code'), mtsRowPicker(), Select::make('pick')->searchable()->getSearchResultsUsing(fn (): array => ['a' => 'A'])])])]);
+    $state = ['lines' => [['code' => 'AST']]];
+
+    mtsAsk('lines.0.pick', $state, table: false)->assertOk()->assertJson([['value' => 'a', 'label' => 'A']]);
+    mtsAsk('lines.0.category_id', $state, table: false)->assertNotFound();
+    mtsAsk('lines.0.pick', $state)->assertNotFound();
+    test()->getJson('/mts-picks/_oriel/options/category_id?search=')->assertNotFound();
+});
+
+it('refuses a picker request without the CSRF token, and takes it with one', function (): void {
+    MtsPickPage::$build = fn (): array => [mtsForm([Repeater::make('lines')->schema([mtsItemPicker()])])];
+
+    enforceCsrf();
+    app('router')->getRoutes()->refreshNameLookups();
+    Page::route('mts-web', MtsPickPage::class)->middleware('web');
+
+    $url = '/mts-web/_oriel/options/lines.0.category_id';
+    $body = ['path' => 'lines.0.category_id', 'table' => true, Page::REACTIVE_KEY => ['state' => ['lines' => [[]]]]];
+
+    $this->post($url, $body, ['Accept' => 'application/json'])->assertStatus(419);
+    $this->withSession(['_token' => 'tok'])->post($url, [...$body, '_token' => 'tok'], ['Accept' => 'application/json'])->assertOk();
+});
+
+it('serves a picker in a select\'s option form, reading that form\'s own state', function (): void {
+    [$pickers, $tables] = mtsPickPage(fn (): array => [mtsForm([Select::make('other')->options(['a' => 'A'])->createOptionForm([TextInput::make('code'), mtsRowPicker()])->createOptionUrl('/o')])]);
+
+    expect($tables)->toBe([])->and($pickers)->toHaveCount(1)
+        ->and(mtsRowKeys(mtsAsk('category_id', ['code' => 'BIO'])))->toBe(['2']);
+});
+
+it('refuses a picker that needs to ask where no options route can answer it', function (): void {
+    $toNode = fn (Component ...$schema): Closure => fn () => mtsForm($schema)->toNode();
+
+    expect($toNode(Repeater::make('lines')->schema([mtsItemPicker()])))->toThrow(LogicException::class, 'options route');
+
+    $toNode(mtsCategoryPicker(), mtsCategoryPicker('other')->tableArguments(fn (): array => []))();
 });
 
 it('refuses a picker saving through its relation inside a relation container, beside one riding its attributes', function (): void {

@@ -1221,7 +1221,7 @@ class Action extends Component
     }
 
     /** The async select its modal draws by that name, unless the action or the field is hidden or disabled. */
-    public function findAsyncSelect(string $name, ?FormState $state = null): ?Select
+    public function findAsyncSelect(string $name, ?FormState $state = null): Select|ModalTableSelect|null
     {
         foreach ($this->componentChildren() as $child) {
             $child->applyReactiveContext(ReactiveContext::forSearch($this->record, $state));

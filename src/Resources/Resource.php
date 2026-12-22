@@ -420,7 +420,7 @@ abstract class Resource
      * first, then the table's action schemas, against the page record "record" names, if any.
      * Null when no async-search select carries the name, so the route 404s.
      *
-     * @return list<array{value: mixed, label: mixed}>|null
+     * @return list<array{value: mixed, label: mixed}>|array{table: array<string, mixed>}|null
      */
     public static function searchOptions(string $field, string $search, ?string $record = null, ?string $rowAction = null, ?string $row = null, ?FormState $state = null, bool $labels = false): ?array
     {

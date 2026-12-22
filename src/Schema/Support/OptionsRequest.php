@@ -8,8 +8,9 @@ use Illuminate\Http\Request;
 use Oriel\Oriel\Pages\ReactivePayload;
 
 /**
- * One options request. A GET names a field and asks a search. A POST is an item's select: it names
- * the field by its item path and carries the form state, for a search or the held values' labels.
+ * One options request. A GET names a field and asks a search. A POST names a field and carries the
+ * form state: an item's select by its item path, for a search or the held values' labels, or, with
+ * `table`, a modal table select asking for its table, its name kept apart by a leading `@`.
  *
  * @internal
  */
@@ -33,12 +34,14 @@ final readonly class OptionsRequest
         $search = $post ? $request->input('search') : $request->query('search');
         $state = $post ? ReactivePayload::fromRequest($request)?->state : null;
 
-        if (! is_string($field) || $field === '' || ($post && ($state === null || preg_match('/^[^.]+\.\d+(\..+)?$/', $field) !== 1))) {
+        $table = $post && $request->input('table') === true;
+
+        if (! is_string($field) || $field === '' || str_starts_with($field, '@') || ($post && ($state === null || (! $table && preg_match('/^[^.]+\.\d+(\..+)?$/', $field) !== 1)))) {
             return null;
         }
 
         return new self(
-            $field,
+            $table ? '@'.$field : $field,
             is_string($search) ? trim($search) : '',
             $state === null ? null : FormState::make($state),
             $post && $request->input('labels') === true,

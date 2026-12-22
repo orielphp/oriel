@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns;
 
 use Closure;
+use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
@@ -130,42 +132,111 @@ trait FindsSelectFields
             }
         }
 
-        // An item's select is found by its path, which the reader's POST carries with the state.
-        foreach ($this->itemSelectsIn($components) as [$select, $path]) {
+        // An item's field is found by its path, which the reader's POST carries with the state.
+        [$selects, $pickers] = $this->itemFieldsIn($components);
+
+        foreach ($selects as [$select, $path]) {
             if ($select->hasAsyncSearch() && ($override || ! $select->hasProp('optionsUrl'))) {
                 $select->postOptionsTo($urlFor($path).$query);
             }
         }
+
+        // A picker's table is posted for wherever the page cannot hold it.
+        foreach ($pickers as [$picker, $path]) {
+            $picker->postTableTo($urlFor($path).$query);
+        }
+
+        $optionForm = $this->optionFormPickers($components);
+        $named = [];
+
+        foreach ($this->pickersIn($components) as $picker) {
+            if (! $picker->needsItsOwnTable() && ! in_array($picker, $optionForm, true)) {
+                continue;
+            }
+
+            $name = $picker->propValue('name');
+
+            if (! is_string($name)) {
+                continue;
+            }
+
+            if (isset($named[$name])) {
+                throw new LogicException(sprintf('Two modal table selects named "%s" in one form ask for their tables by name, so neither could be told apart. Rename one.', $name));
+            }
+
+            $named[$name] = true;
+            $picker->postTableTo($urlFor($name).$query);
+        }
     }
 
     /**
-     * The selects of every repeater and builder item template, each with the path its items' posts name.
+     * Every picker outside a repeater item or builder block, the item's own being found by path.
      *
      * @param  list<Component>  $components
-     * @return list<array{Select, string}>
+     * @return list<ModalTableSelect>
      */
-    private function itemSelectsIn(array $components): array
+    private function pickersIn(array $components): array
     {
-        $found = [];
+        $pickers = [];
 
-        Component::walkComponents($components, function (Component $component) use (&$found): ?bool {
+        Component::walkComponents($components, static function (Component $component) use (&$pickers): ?bool {
+            if ($component instanceof Repeater || $component instanceof Builder) {
+                return false;
+            }
+
+            if ($component instanceof ModalTableSelect) {
+                $pickers[] = $component;
+            }
+
+            return null;
+        });
+
+        return $pickers;
+    }
+
+    /**
+     * The selects and pickers of every repeater and builder item template, each with the path its
+     * items' posts name. A picker in an option form inside an item is left out: the path could not
+     * say which form's state it reads.
+     *
+     * @param  list<Component>  $components
+     * @return array{list<array{Select, string}>, list<array{ModalTableSelect, string}>}
+     */
+    private function itemFieldsIn(array $components): array
+    {
+        $selects = $pickers = [];
+
+        Component::walkComponents($components, function (Component $component) use (&$selects, &$pickers): ?bool {
             if (! $component instanceof Repeater && ! $component instanceof Builder) {
                 return null;
             }
 
             $prefix = $component->getName().'.'.Repeater::INDEX_WILDCARD.($component instanceof Builder ? '.data' : '');
             $simple = $component instanceof Repeater && $component->isSimple();
+            $pathOf = static fn (string $name): string => $simple ? $prefix : $prefix.'.'.$name;
 
-            Component::walkComponents($component->itemTemplateComponents(), static function (Component $descendant) use (&$found, $prefix, $simple): void {
-                if ($descendant instanceof Select && is_string($name = $descendant->propValue('name'))) {
-                    $found[] = [$descendant, $simple ? $prefix : $prefix.'.'.$name];
+            Component::walkComponents($component->itemTemplateComponents(), static function (Component $descendant) use (&$selects, &$pickers, $pathOf): ?bool {
+                $name = $descendant instanceof Select || $descendant instanceof ModalTableSelect ? $descendant->propValue('name') : null;
+
+                if (! is_string($name)) {
+                    return null;
                 }
+
+                if ($descendant instanceof Select) {
+                    $selects[] = [$descendant, $pathOf($name)];
+
+                    return false;
+                }
+
+                $pickers[] = [$descendant, $pathOf($name)];
+
+                return false;
             });
 
             return false;
         });
 
-        return $found;
+        return [$selects, $pickers];
     }
 
     /**
@@ -181,22 +252,77 @@ trait FindsSelectFields
 
     /**
      * The select a request names: a field of these components, else, for an item path, a field of
-     * that row of a repeater or builder, bound to the posted row. Null makes the route 404.
+     * that row of a repeater or builder, bound to the posted row. A leading `@` asks for a picker
+     * instead of a select (see OptionsRequest). Null makes the route 404.
      *
      * @param  list<Component>  $components
      */
-    private function answerableAsyncSelect(array $components, string $name): ?Select
+    private function answerableAsyncSelect(array $components, string $name): Select|ModalTableSelect|null
     {
-        return $this->asyncSelectNamed($this->answerableSelectsIn($components), $name) ?? $this->asyncItemSelect($components, $name);
+        if (str_starts_with($name, '@')) {
+            $name = substr($name, 1);
+
+            $found = $this->postedPickerNamed($components, $name);
+
+            if ($found !== null && ($found->needsItsOwnTable() || in_array($found, $this->optionFormPickers($components), true))) {
+                return $found;
+            }
+
+            return $this->answerableInItem($components, $name, fn (array $row): ?ModalTableSelect => $this->postedPickerNamed($row, $name));
+        }
+
+        return $this->asyncSelectNamed($this->answerableSelectsIn($components), $name)
+            ?? $this->answerableInItem($components, $name, fn (array $row): ?Select => $this->asyncSelectNamed($this->answerableSelectsIn($row), $name));
+    }
+
+    /**
+     * @param  list<Component>  $components
+     */
+    private function postedPickerNamed(array $components, string $name): ?ModalTableSelect
+    {
+        $found = null;
+
+        $this->walkAnswerable($components, static function (Component $component) use (&$found, $name): ?bool {
+            if ($component instanceof Repeater || $component instanceof Builder) {
+                return false;
+            }
+
+            if ($component instanceof ModalTableSelect && $component->propValue('name') === $name) {
+                $found ??= $component;
+            }
+
+            return null;
+        });
+
+        return $found;
+    }
+
+    /**
+     * @param  list<Component>  $components
+     * @return list<ModalTableSelect>
+     */
+    private function optionFormPickers(array $components): array
+    {
+        $pickers = [];
+
+        foreach ($this->selectFieldsIn($components) as $select) {
+            array_push($pickers, ...$this->pickersIn([$select]));
+        }
+
+        return $pickers;
     }
 
     /**
      * The rows come from the state the request posted and pushed, so a path is only ever a row of
      * it. A hidden or disabled list, or a field hidden or disabled in the row, answers nothing.
      *
+     * @template T of Component
+     *
      * @param  list<Component>  $components
+     * @param  Closure(list<Component>): ?T  $find
+     * @return ?T
      */
-    private function asyncItemSelect(array $components, string $path): ?Select
+    private function answerableInItem(array $components, string $path, Closure $find): ?Component
     {
         if (preg_match('/^([^.]+)\.(\d+)(?:\..+)?$/', $path, $matches) !== 1) {
             return null;
@@ -228,6 +354,6 @@ trait FindsSelectFields
             return null;
         }
 
-        return $this->asyncSelectNamed($this->answerableSelectsIn([$list->itemSchemaFor($index, $rows[$index])]), $path);
+        return $find([$list->itemSchemaFor($index, $rows[$index])]);
     }
 }

@@ -78,32 +78,39 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     /** The page's deferral walk marks the table it finds, before a context may rebuild it; the rebuilt table keeps the mark. */
     private bool $tableWithheld = false;
 
+    /** Where the table is asked for, row and form state posted, when the page cannot hold it. */
+    private ?string $tablePost = null;
+
     /**
-     * Inside a repeater item or builder block: the list's name, the block's, and the keys the page
-     * was asked to load. Set on the item template's field, which every row clones.
+     * The field's table is posted for, not drawn into the page: one inside a repeater item, a
+     * builder block or an option form, or one whose table follows the form's state.
      *
-     * @var list<string>|null
+     * @internal
      */
-    private ?array $loadedItemTables = null;
+    public function postTableTo(string $url): static
+    {
+        $this->tablePost = $url;
+        $this->selectAction = $this->table = null;
 
-    private string $itemList = '';
+        return $this->prop('tablePost', $url);
+    }
 
-    private string $itemBlock = '';
+    /** @internal */
+    public function postsItsTable(): bool
+    {
+        return $this->tablePost !== null;
+    }
 
     /**
-     * One table serves every row: its id leaves the row out, so a row added in the browser asks for
-     * the same one, and it is withheld until the page is asked for that id.
+     * The answer to a table request: the table under this field's row and posted state.
      *
      * @internal
      *
-     * @param  list<string>  $loaded
+     * @return array{table: array<string, mixed>}
      */
-    public function shareTableAcrossItems(string $list, string $block, array $loaded): void
+    public function answerOptions(string $search, bool $labels): array
     {
-        $this->itemList = $list;
-        $this->itemBlock = $block;
-        $this->loadedItemTables = $loaded;
-        $this->selectAction = $this->table = null;
+        return ['table' => $this->getTable()->toNode()];
     }
 
     /** A list of records: the table caps at maxItems(), and badges by default. */
@@ -135,19 +142,19 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * Under multiple() on a BelongsToMany: the table leaves out the records the form's record
-     * already holds, so it offers only what to add. What it holds stays picked.
-     */
-    /**
-     * Whether the table would differ from row to row, which one table for every item cannot hold.
+     * Whether the table follows the form's state, which only a posted request carries.
      *
      * @internal
      */
     public function needsItsOwnTable(): bool
     {
-        return $this->tableArguments instanceof Closure || $this->ignoresRelatedRecords !== false;
+        return $this->tableArguments instanceof Closure || $this->ignoresRelatedRecords instanceof Closure;
     }
 
+    /**
+     * Under multiple() on a BelongsToMany: the table leaves out the records the form's record
+     * already holds, so it offers only what to add. What it holds stays picked.
+     */
     public function ignoreRelatedRecords(bool|Closure $condition = true): static
     {
         $this->ignoresRelatedRecords = $condition;
@@ -182,8 +189,9 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * Handed to the table as Table::arguments() before configure() runs. A closure sees the record
-     * and operation; the table's own requests carry no form state, so it cannot read other fields.
+     * Handed to the table as Table::arguments() before configure() runs. A closure sees the form as
+     * the reader has it, `$get`, `$state`, `$record` and `$operation`, those of its row inside a
+     * repeater item or builder block.
      *
      * @param  array<array-key, mixed>|Closure  $arguments
      */
@@ -351,6 +359,12 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         return $this->isMultiple();
     }
 
+    /** @internal */
+    public function noRouteMessage(): string
+    {
+        return sprintf('The modal table select "%s" asks for its table with the form\'s state, and this page has no options route to ask: register it with Page::route(), and keep the picker out of an option form that is itself inside a repeater item or builder block.', $this->nameOrEmpty());
+    }
+
     /** The select action, built with its table once model context is known. */
     public function getSelectAction(): Action
     {
@@ -360,7 +374,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             return $this->selectAction;
         }
 
-        $action = $this->defaultSelectAction()->modalContent([$this->getTable()]);
+        $action = $this->defaultSelectAction()->modalContent($this->tablePost === null ? [$this->getTable()] : [Text::make('')]);
 
         if ($this->modifySelectActionUsing !== null) {
             $modified = $this->evaluate($this->modifySelectActionUsing, ['action' => $action]);
@@ -415,14 +429,9 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
         }
 
         $arguments = $this->evaluate($this->tableArguments);
-        $name = $this->nameOrEmpty();
-
-        if ($this->itemList !== '') {
-            // The row's prefix, which the template's own name lacks and a clone's carries.
-            $name = $this->itemList.'.'.preg_replace('/^'.preg_quote($this->itemList, '/').'\.(\d+|\*)\.(data\.)?/', '', $name).($this->itemBlock === '' ? '' : '.'.$this->itemBlock);
-        }
-
-        $identifier = (string) preg_replace('/[^A-Za-z0-9_]/', '_', $name).'_table_select';
+        // The field's own name, without a row's prefix: a row keeps its parameters wherever a
+        // reorder moves it, and the posted answer is drawn by the field that asked.
+        $identifier = (string) preg_replace('/[^A-Za-z0-9_]/', '_', (string) preg_replace('/^.*\.(\d+|\*)\.(data\.)?/', '', $this->nameOrEmpty())).'_table_select';
 
         $table = $configuration::configure(
             Table::make(str_replace('_', '-', $identifier))
@@ -452,7 +461,7 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
             $table->query(($this->scopeQueryUsing)($table->getQuery()?->clone()));
         }
 
-        if ($this->tableWithheld || ($this->loadedItemTables !== null && ! in_array(str_replace('_', '-', $identifier), $this->loadedItemTables, true))) {
+        if ($this->tableWithheld && $this->tablePost === null) {
             $table->withhold();
         }
 
@@ -483,7 +492,9 @@ final class ModalTableSelect extends Field implements CanSaveThroughRelationship
     #[\Override]
     protected function slotComponents(): array
     {
-        if ($this->isBuildable() && $this->reactiveContext() !== null) {
+        // A posted table is never part of the page, and one that follows the form's state may be
+        // about to be, so no walk builds either here.
+        if ($this->isBuildable() && $this->reactiveContext() !== null && $this->tablePost === null && ! $this->needsItsOwnTable()) {
             $this->slot(self::SELECT_ACTION_SLOT, [$this->getSelectAction()]);
         }
 
