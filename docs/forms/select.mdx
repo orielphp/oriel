@@ -293,6 +293,41 @@ Outside a resource or a page registered through `Page::route()`, no route serves
 
 The options route answers only for a select the page would show. It returns a 404 when the select, or any layout component above it, is hidden or disabled by a condition that reads no form state. An example is `hidden(fn (): bool => ! auth()->user()->isAdmin())`. The route does not consult a condition that reads form state through `$get`, because the user controls that state. Keep authorization checks in their own condition.
 
+### Searching inside a repeater or builder
+
+A select in a repeater item or a builder block searches with the values of its own row. Ask for them with the `Get` utility. `$get('project_id')` reads the field beside it, `$get('../../region')` reads a field of the form, and `$record` is the record of a relationship repeater row.
+
+```php
+use App\Models\Project;
+use App\Models\Task;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+
+Repeater::make('work')
+    ->schema([
+        Select::make('project_id')
+            ->options(Project::query()->pluck('name', 'id')->all()),
+        Select::make('task_id')
+            ->getSearchResultsUsing(fn (string $search, Get $get): array => Task::query()
+                ->where('project_id', $get('project_id'))
+                ->where('title', 'like', "%{$search}%")
+                ->limit(10)
+                ->pluck('title', 'id')
+                ->all())
+            ->getOptionLabelUsing(fn (int $value): ?string => Task::query()->find($value)?->title),
+    ])
+```
+
+The field sends these searches as `POST` requests with the form's values and the CSRF token, so a row you have just added searches before anything is saved. The values come from the browser. Treat them as user input, and scope every query to what the reader may see. A row with nothing to go by should return no options.
+
+The route answers a row only when the list and the select are both shown and enabled, and only for a row the form holds that is within `maxItems()`. A `relationship()` select is not supported inside a row.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/select/in-repeater.png" alt="A Plan work dialog whose Task select lists the tasks of the project picked in the same row" />
+  <img className="hidden dark:block" src="/images/forms/select/in-repeater-dark.png" alt="A Plan work dialog whose Task select lists the tasks of the project picked in the same row" />
+</Frame>
+
 ## Loading options from a relationship
 
 You may load options from an Eloquent relationship using the `relationship()` method. It takes the relation name and the attribute to show. Declaring `options()` and `relationship()` on one select throws. It fails at the `relationship()` call when `options()` came first, and when the field is serialized otherwise. By default, the name is the field's own name, and the select offers up to 50 records. `optionsLimit()` changes that limit. You may leave out the title attribute when `getOptionLabelFromRecordUsing()` labels each record.

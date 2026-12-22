@@ -184,7 +184,30 @@ ModalTableSelect::make('project_id')
     ->tableArguments(['status' => 'active'])
 ```
 
-A closure may read the form's record. It cannot read the other fields, because the table's own requests carry no form state.
+A closure may read the form's record. It cannot read the other fields, because the table's own requests carry no form state. Inside a [repeater or builder](#picking-inside-a-repeater-or-builder), pass an array.
+
+## Picking inside a repeater or builder
+
+The field works in a repeater item and a builder block. Name it the way you name any field of the row.
+
+```php
+use App\Tables\ProjectsModalPickerTable;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+
+Repeater::make('work')
+    ->schema([
+        ModalTableSelect::make('project_id')
+            ->tableConfiguration(ProjectsModalPickerTable::class),
+    ])
+```
+
+Every row draws the same table. Its own requests carry no form values, so it cannot differ from row to row. A `tableArguments()` closure and `ignoreRelatedRecords()` throw inside a row. A `scopeQueryUsing()` closure receives the query only, as it does elsewhere. A pick fills the row that opened the picker. If the server removes that row while the picker is open, the picker closes and writes nothing.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/forms/modal-table-select/in-repeater.png" alt="A Plan work dialog whose repeater row holds a picked project and an empty task select" />
+  <img className="hidden dark:block" src="/images/forms/modal-table-select/in-repeater-dark.png" alt="A Plan work dialog whose repeater row holds a picked project and an empty task select" />
+</Frame>
 
 ## Saving the pick
 
@@ -212,7 +235,7 @@ $form->saveRelationships($task, $validated);
 
 ## Limitations
 
-The field works on a page form, inside layout containers and inside a [relationship container](/forms/relationships), where it names a field of the related record. It also works in an [action's modal](/actions/modals). The picker opens over the modal, Escape closes the picker first and the modal on the next press, and choosing a record fills the field the action submits. It throws in a repeater item, a builder block, a select's option form or a deferred container or region. The table loads on the page's own requests, and those redraw no row.
+The field works on a page form, inside layout containers and inside a [relationship container](/forms/relationships), where it names a field of the related record. It also works in an [action's modal](/actions/modals). The picker opens over the modal, Escape closes the picker first and the modal on the next press, and choosing a record fills the field the action submits. It throws in a select's option form or a deferred container or region. The table loads on the page's own requests, which no modal mounted outside the page receives and no deferred container shares.
 
 <Frame>
   <img className="block dark:hidden" src="/images/forms/modal-table-select/in-action.png" alt="A slide-over table of projects opened over an Assign a project dialog whose Project field is still empty" />

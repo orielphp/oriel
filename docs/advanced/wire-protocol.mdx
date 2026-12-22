@@ -65,7 +65,7 @@ Release the server and the renderer together.
 
 ## Reserved names
 
-Oriel keeps these names in the places where they travel. Do not use one for something else there. A form field named `_key` would collide with the framework. So would an extra page prop named `regions`, or a custom node whose prop means something else under one of these names. The list holds 57 names.
+Oriel keeps these names in the places where they travel. Do not use one for something else there. A form field named `_key` would collide with the framework. So would an extra page prop named `regions`, or a custom node whose prop means something else under one of these names. The list holds 58 names.
 
 Two of these collisions throw when you build. A field name that starts with `_oriel_` throws at `make()`, because the request keys below would read its value. So does a column key that is one of the nine table row names, because the cell would overwrite the row's own value. They are `_key`, `_url`, `_selectable`, `_class`, `_hiddenActions`, `_actionUrls`, `_actionProps`, `_recordAction` and `_label`.
 
@@ -98,6 +98,7 @@ Two of these collisions throw when you build. A field name that starts with `_or
 | `orielBreadcrumbs` | page prop | The page's breadcrumb trail, from `getBreadcrumbs()`. |
 | `withheld` | node prop | The trigger a deferred node's follow up waits for. |
 | `badgeWithheld` | tab node prop | A layout tab's badge the page left out. The renderer asks for it by naming `badge:{key}` in `X-Oriel-Loaded`. |
+| `optionsPost` | select node prop | A select in a repeater item or builder block. Its options requests are a `POST` to `optionsUrl` with `path`, `search`, `_oriel_reactive.state` and, for labels alone, `labels`. |
 | `formless` | action prop | A withheld modal that holds a record and no fields. |
 | `arguments` | action prop, action chain entry | The sealed arguments of an action. |
 | `_oriel_reactive` | request | Marks a request as a re-evaluation. |
@@ -122,7 +123,7 @@ Two of these collisions throw when you build. A field name that starts with `_or
 | `X-Oriel-Mount` | request header | Sent on a request that draws something the page has not drawn yet: `1` for a region, or the keys of the deferred nodes it asks for. A table that remembers its state in the session restores only into such a request. |
 | `X-Oriel-Background` | request header | Sent by the renderer on every Inertia visit: `1` on a read nobody asked for (Inertia's own deferred and visible loads, a scope reload, a poll, a region refresh), which the server keeps neutral to the session, and `0` on the reader's own visits. |
 | `_oriel/reactive` | URL path segment | The page's re-evaluation endpoint. |
-| `_oriel/options` | URL path segment | The page's options endpoint, which answers an async select or filter's search. |
+| `_oriel/options` | URL path segment | The page's options endpoint, which answers an async select or filter's search, and by `POST` the search of a select in a repeater item or builder block. |
 | `_oriel/columns` | URL path segment | The page's columns endpoint, which a table's persisted column state is posted to. |
 | `_oriel/tab-badges` | URL path segment | The page's tab badges endpoint, which a table's lazy loaded tab badges are asked at. |
 | `_oriel/call` | URL path segment | The page's call route, which an action whose `action()` is a closure posts to, by the action's key and the row's key; a table's bulk action adds `?bulk=1`, its own key space. |
@@ -140,6 +141,12 @@ The renderer sends a request to a URL on another origin without cookies and with
 ## Changelog
 
 Newest first.
+
+### A select inside a repeater item or builder block (protocol 1, additive)
+
+A select node may carry `optionsPost`. The renderer then asks its `optionsUrl` by `POST`, naming the field by its path in the form (`items.2.product`) and sending the form's values, so the search can read the row. One reserved name is added. A table picker inside an item shares one table id across the rows.
+
+Migration: none for a schema that holds no such select. A renderer that ignores `optionsPost` sends a `GET`, which the route refuses for a row.
 
 ### Page form create another and Cancel (protocol 1, additive)
 

@@ -43,7 +43,7 @@ These parts are not built. Each line names what to do instead.
 - A code editor field. Use a textarea. A code entry shows highlighted code read only.
 - A free form schema for the filter form (`filtersFormSchema()`). Filters still choose a [layout](/tables/filters/layout).
 - Deferred loading inside a repeater item or a builder block. [Defer the whole repeater](/forms/repeater) instead.
-- A modal table select inside a modal, a repeater item or a builder block. Use a searchable relationship select there.
+- A modal table select in a select's option form, or one inside a repeater that needs a different table on each row. Its table's requests carry no form values.
 - Some relation manager and nested resource members. See [relation managers](/resources/relation-managers) and [nested resources](/resources/nested).
 - Some extra attribute setters. See [extra attributes](/advanced/extra-attributes).
 - The panel layer: a `Panel` class, plugins and a tenancy API. See [coming from Filament](/introduction/coming-from-filament) for the replacements.

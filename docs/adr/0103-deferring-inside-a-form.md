@@ -154,3 +154,9 @@ The refuter's clean probes held on re-run: the refusals across nested wizards, t
 ## Amendment (ADR-0120): the wizard step is built
 
 Wizard step deferral, priced above at S-M, is built. `Step` takes `CanDeferLoading`; the form's refusal names only a container deferring inside a step, not the step; Next is held while the step being left is still withheld; and the reveal of an error on a step that arrives failing needed no new code. Repeater item and Builder block deferral stay priced L as one build.
+
+## Amendment (2026-12-22): data fetched from inside a repeater item or builder block
+
+Lazy containers inside an item stay refused (L, a per-item identity and a walk into item instances are still needed). What an author needs inside an item is data, and that is built without either.
+
+A select in a repeater item or builder block that searches with a closure answers a `POST` on the options route, carrying `path` (`items.2.product`), `search`, the form state under `_oriel_reactive` and, for labels alone, `labels`. The node carries `optionsPost`. The server rebuilds that one row from the posted state (`Get`, `$state`, a relationship row's `$record`), and answers only for a list and a select that are shown and enabled, with an index the state holds and within `maxItems()`. A position is enough because it is computed when the request leaves, from the same state the request carries, so a reorder cannot make it name another row, and the answer returns to the component that asked. The GET route refuses an item path. The D5 falsifier (a client item id as a live key) was not needed for data and is still the question for containers.
