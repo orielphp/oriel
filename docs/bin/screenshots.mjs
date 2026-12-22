@@ -841,6 +841,11 @@ const shots = [
         target: inSection('Above content, one filter widened', '[data-oriel-table-filters]'),
     },
     {
+        file: 'tables/filters/layout/arranged',
+        path: '/oriel-filter-placement',
+        target: inSection('Above content, arranged', '[data-oriel-table-filters]'),
+    },
+    {
         file: 'tables/filters/layout/renamed-buttons',
         path: '/oriel-filter-placement' + query({ 'dropdown[filter][role][values][]': 'admin' }),
         anchor: inSection('Dropdown', '[data-slot="table-filters-trigger"]'),

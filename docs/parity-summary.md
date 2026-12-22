@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_282 rows: 197 full, 8 partial, 1 missing, 16 rejected, 33 settled, 27 oriel-only._
+_282 rows: 198 full, 7 partial, 1 missing, 16 rejected, 33 settled, 27 oriel-only._
 
 ## How to read the numbers
 
@@ -36,11 +36,11 @@ _47 rows: 37 full, 0 partial, 0 missing, 2 rejected, 4 settled, 4 oriel-only._
 
 ## Tables: query (filters, sort, search, pagination)
 
-_33 rows: 22 full, 1 partial, 0 missing, 2 rejected, 3 settled, 5 oriel-only._
+_33 rows: 23 full, 0 partial, 0 missing, 2 rejected, 3 settled, 5 oriel-only._
 
-**Whole.** All four of v5's filter families including the QueryBuilder, deferred by default Apply, filter forms in all nine placements with filter chrome and indicators, sort with composite defaults and expression ordering, global and per column search, every pagination mode, grouping with per-group summaries, record reordering, deferred loading and polling.
+**Whole.** All four of v5's filter families including the QueryBuilder, deferred by default Apply, filter forms in all ten placements with filter chrome and indicators, sort with composite defaults and expression ordering, global and per column search, every pagination mode, grouping with per-group summaries, record reordering, deferred loading and polling.
 
-**Gap.** One `partial` row: filter form layout, on `filtersFormSchema(fn)`. No `missing` rows.
+**Gap.** None: every row is `full`, `settled`, `rejected` or `oriel-only`.
 
 **Refused.** Grouping inside columns layout mode (v5's markup breaks the list's ARIA structure) and the filter query seams (unnecessary, because Oriel applies filters flat onto the author's own builder). Search chrome, custom constraint authoring and session persistence are `settled`: the session remembers the last explicit state and a visit with no state is redirected once to the URL carrying it, where v5 restores silently, and the page is not stored.
 

@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Enums;
 
 /**
- * Where a table's filters render. There is no `Hidden` case: it would render as a table that
- * never called `filtersLayout()`, and inert controls are omitted, so nine live cases ship.
+ * Where a table's filters render. `Hidden` draws no filter control at all (v5's views list the other
+ * nine and render nothing for it), while the filters still apply from their defaults, the URL, the
+ * session and a saved view, and their chips still show.
  *
  * `Dropdown` is the default, as in v5, and is omitted from the wire.
  *
@@ -26,4 +27,5 @@ enum FiltersLayout: string
     case AfterContentCollapsible = 'after-content-collapsible';
     case Dropdown = 'dropdown';
     case Modal = 'modal';
+    case Hidden = 'hidden';
 }

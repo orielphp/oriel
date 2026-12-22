@@ -6,6 +6,9 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Table\FilterSlot;
 use Oriel\Oriel\Schema\Enums\FiltersLayout;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
@@ -26,11 +29,16 @@ trait HasFilterLayout
 
     private Width|string|Closure|null $filtersFormWidth = null;
 
+    private string|Closure|null $filtersFormMaxHeight = null;
+
+    private ?Closure $filtersFormSchema = null;
+
     /** Rendered inline above or below the content, with no box to bound. */
     private const array WIDTH_INERT_LAYOUTS = [
         FiltersLayout::AboveContent,
         FiltersLayout::AboveContentCollapsible,
         FiltersLayout::BelowContent,
+        FiltersLayout::Hidden,
     ];
 
     /** Too narrow to hold a field, or a different layout decision altogether. */
@@ -86,6 +94,31 @@ trait HasFilterLayout
         }
 
         $this->filtersFormWidth = $width;
+
+        return $this;
+    }
+
+    /**
+     * v5's `filtersFormMaxHeight()`: a plain CSS length bounding the dropdown's scroll area, the one
+     * layout v5 reads it in. Checked at serialization, since it may come before filtersLayout().
+     */
+    public function filtersFormMaxHeight(string|Closure|null $height): static
+    {
+        $this->filtersFormMaxHeight = $height;
+
+        return $this;
+    }
+
+    /**
+     * v5's `filtersFormSchema()`: the closure receives `filters`, each drawable filter's stand-in
+     * keyed by name, and returns layout components placing them. Filters it leaves out follow, in
+     * declaration order, so none disappears from the form, which v5 does (a divergence).
+     *
+     * @param  Closure(array<string, FilterSlot>): array<Component>|null  $schema
+     */
+    public function filtersFormSchema(?Closure $schema): static
+    {
+        $this->filtersFormSchema = $schema;
 
         return $this;
     }
@@ -166,6 +199,71 @@ trait HasFilterLayout
             $props['filtersFormWidth'] = $width->value;
         }
 
+        $height = $this->evaluate($this->filtersFormMaxHeight);
+
+        if ($height !== null) {
+            if (! is_string($height) || preg_match('/^\d+(\.\d+)?(px|rem|em|ch|vh|dvh|svh|lvh|vw|%)$/', $height) !== 1) {
+                throw new InvalidArgumentException(sprintf('filtersFormMaxHeight() takes a plain CSS length such as "20rem" or "50vh", not %s.', is_string($height) ? '"'.$height.'"' : get_debug_type($height)));
+            }
+
+            if ($layout !== null && $layout !== FiltersLayout::Dropdown) {
+                throw new InvalidArgumentException(sprintf('filtersFormMaxHeight() has no effect on FiltersLayout::%s: Filament reads it only in the dropdown. Drop the call, or use the Dropdown layout.', $layout->name));
+            }
+
+            $props['filtersFormMaxHeight'] = $height;
+        }
+
+        if ($this->filtersFormSchema !== null) {
+            $props['filtersFormSchema'] = $this->filtersFormSchemaNodes($layout);
+        }
+
         return $props;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function filtersFormSchemaNodes(?FiltersLayout $layout): array
+    {
+        if ($layout === FiltersLayout::Hidden) {
+            throw new InvalidArgumentException('filtersFormSchema() has no effect on FiltersLayout::Hidden, which draws no form. Drop the call, or choose a layout that draws one.');
+        }
+
+        $slots = [];
+
+        foreach ($this->filters as $filter) {
+            if (! $filter->isPlacedInRegion()) {
+                $slots[$filter->name()] = FilterSlot::for($filter->name());
+            }
+        }
+
+        $components = $this->evaluate($this->filtersFormSchema, ['filters' => $slots]) ?? [];
+
+        if (! is_array($components) || array_any($components, static fn (mixed $component): bool => ! $component instanceof Component)) {
+            throw new InvalidArgumentException('The filtersFormSchema() closure must return an array of components.');
+        }
+
+        /** @var array<Component> $components */
+        $placed = [];
+
+        foreach ($components as $component) {
+            foreach ([$component, ...$component->subtreeComponents()] as $inner) {
+                if ($inner instanceof Field) {
+                    throw new InvalidArgumentException(sprintf('filtersFormSchema() takes only layout components and filters, and it was given a %s. A filter that needs fields declares them in its own schema().', class_basename($inner)));
+                }
+
+                if ($inner instanceof FilterSlot) {
+                    if (isset($placed[$inner->filterName()])) {
+                        throw new InvalidArgumentException(sprintf('filtersFormSchema() places the filter "%s" twice. Each filter draws once.', $inner->filterName()));
+                    }
+
+                    $placed[$inner->filterName()] = true;
+                }
+            }
+        }
+
+        $rest = array_values(array_diff_key($slots, $placed));
+
+        return array_values(array_map(static fn (Component $component): array => $component->toNode(), [...$components, ...$rest]));
     }
 }

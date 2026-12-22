@@ -41,7 +41,6 @@ Each group below names what to do instead.
 - **Markup you write.** There is no `Layout\View`, `ViewEntry` or JavaScript expression on the wire. Draw your own markup with a [custom column](/tables/columns/custom) or a [custom component](/advanced/extending).
 - **Echo setup.** `broadcast()` and `isEventDispatched` are built, but Oriel does not create Laravel Echo for you. There is no `broadcasting.echo` block to publish, so you create Echo and authorize the private channel yourself. See [receiving notifications in real time](/notifications/database#receiving-notifications-in-real-time).
 - **A code editor field.** There is no `CodeEditor`. Use a textarea to edit code. A code entry shows highlighted code read only.
-- **Free form filter schema.** `filtersFormSchema()` is not built. Filters still choose their [layout](/tables/filters/layout).
 - **Deferral inside a repeater item.** The whole [repeater](/forms/repeater) can defer, and an item that asks to defer is refused.
 - **A modal table select in a modal.** [`ModalTableSelect`](/forms/modal-table-select) does not work inside a modal, a repeater item or a builder block. Use a searchable relationship select there.
 - **Parts of relation managers and nested resources.** See [relation managers](/resources/relation-managers) and [nested resources](/resources/nested) for each missing member.

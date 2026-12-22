@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\FiltersLayout;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\Filter;
+use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 function filterLayoutTable(): Table
 {
@@ -40,12 +43,69 @@ it('omits the dropdown default whether it was left unset or set explicitly', fun
         ->and(filterLayoutTable()->filtersLayout(FiltersLayout::Dropdown)->toNode()['props'])->not->toHaveKey('filtersLayout');
 });
 
-it('does not reproduce v5 inert tenth layout case', function () {
-    // v5's FiltersLayout carries a tenth case, Hidden, that no code reads. Oriel omits it, so the
-    // enum has exactly nine cases.
-    expect(FiltersLayout::cases())->toHaveCount(9)
-        ->and(array_map(static fn (FiltersLayout $case): string => $case->name, FiltersLayout::cases()))
-        ->not->toContain('Hidden');
+it('carries v5\'s tenth layout, Hidden, which draws no filter control while the filters still apply', function () {
+    expect(FiltersLayout::cases())->toHaveCount(10)
+        ->and(filterLayoutTable()->filtersLayout(FiltersLayout::Hidden)->toNode()['props']['filtersLayout'])->toBe('hidden')
+        ->and(fn () => filterLayoutTable()->filtersLayout(FiltersLayout::Hidden)->filtersFormWidth(Width::TwoExtraLarge)->toNode())
+        ->toThrow(InvalidArgumentException::class, 'has no effect on FiltersLayout::Hidden');
+});
+
+it('carries a filters form max height for the dropdown only, as a plain CSS length', function () {
+    expect(filterLayoutTable()->filtersFormMaxHeight('20rem')->toNode()['props']['filtersFormMaxHeight'])->toBe('20rem')
+        ->and(filterLayoutTable()->filtersLayout(FiltersLayout::Dropdown)->filtersFormMaxHeight(fn (): string => '50vh')->toNode()['props']['filtersFormMaxHeight'])->toBe('50vh')
+        ->and(filterLayoutTable()->filtersFormMaxHeight(null)->toNode()['props'])->not->toHaveKey('filtersFormMaxHeight')
+        ->and(fn () => filterLayoutTable()->filtersFormMaxHeight('calc(100vh - 2rem); color: red')->toNode())->toThrow(InvalidArgumentException::class, 'takes a plain CSS length')
+        ->and(fn () => filterLayoutTable()->filtersLayout(FiltersLayout::Modal)->filtersFormMaxHeight('20rem')->toNode())->toThrow(InvalidArgumentException::class, 'reads it only in the dropdown');
+});
+
+it('carries a filter column start beside its span, omitted when unset', function () {
+    $wire = fn (Filter $filter): array => filterLayoutTable()->filters([$filter])->toNode()['props']['filters'][0];
+
+    expect($wire(Filter::make('a')->columnStart(2)))->toHaveKey('columnStart', 2)
+        ->and($wire(Filter::make('a')->columnStart(['lg' => 3])))->toHaveKey('columnStart', GridVocabulary::normalizeStart(['lg' => 3]))
+        ->and($wire(Filter::make('a')->columnStart(fn (): int => 4)))->toHaveKey('columnStart', 4)
+        ->and($wire(Filter::make('a')))->not->toHaveKey('columnStart');
+});
+
+it('places the filters in an author schema, appending the ones it does not name in declaration order', function () {
+    $table = filterLayoutTable()
+        ->filters([Filter::make('recent'), Filter::make('mine'), Filter::make('open')])
+        ->filtersFormSchema(fn (array $filters): array => [
+            Section::make('Visibility')->schema([$filters['open']])->columns(2),
+        ]);
+
+    $schema = $table->toNode()['props']['filtersFormSchema'];
+
+    expect($schema[0]['type'])->toBe('section')
+        ->and($schema[0]['children'][0])->toBe(['type' => 'table-filter-slot', 'props' => ['name' => 'open']])
+        ->and(array_column(array_column(array_slice($schema, 1), 'props'), 'name'))->toBe(['recent', 'mine']);
+});
+
+it('hands the closure only the filters the table would draw in its form', function () {
+    $seen = [];
+    filterLayoutTable()
+        ->filters([Filter::make('shown'), Filter::make('gone')->hidden(), Filter::make('placed')->placement('toolbar-end')])
+        ->filtersFormSchema(function (array $filters) use (&$seen): array {
+            $seen = array_keys($filters);
+
+            return [];
+        })
+        ->toNode();
+
+    expect($seen)->toBe(['shown']);
+});
+
+it('refuses a filter named twice, a closure returning something else, and no filtersFormSchema on a hidden layout', function () {
+    expect(fn () => filterLayoutTable()->filtersFormSchema(fn (array $filters): array => [$filters['recent'], $filters['recent']])->toNode())
+        ->toThrow(InvalidArgumentException::class, 'places the filter "recent" twice')
+        ->and(fn () => filterLayoutTable()->filtersFormSchema(fn (array $filters): array => [Section::make('x')->schema([TextInput::make('stray')])])->toNode())
+        ->toThrow(InvalidArgumentException::class, 'only layout components and filters')
+        ->and(fn () => filterLayoutTable()->filtersLayout(FiltersLayout::Hidden)->filtersFormSchema(fn (array $filters): array => [])->toNode())
+        ->toThrow(InvalidArgumentException::class, 'draws no form');
+});
+
+it('sends no filters form schema unless one was declared', function () {
+    expect(filterLayoutTable()->toNode()['props'])->not->toHaveKey('filtersFormSchema');
 });
 
 it('carries the filter form columns in the shared grid vocabulary', function () {

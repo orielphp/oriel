@@ -56,7 +56,7 @@ Table::make('users')
 
 ## Choosing where the filters appear
 
-You may choose where the form appears using the `filtersLayout()` method. It takes a `FiltersLayout` case or its string, such as `'above-content'`. Passing `null` clears a layout that a default set. There are nine cases:
+You may choose where the form appears using the `filtersLayout()` method. It takes a `FiltersLayout` case or its string, such as `'above-content'`. Passing `null` clears a layout that a default set. There are ten cases:
 
 - `Dropdown` is the default: a popover behind the toolbar's filter button.
 - `Modal` shows the same form in a dialog opened by the same button.
@@ -65,6 +65,7 @@ You may choose where the form appears using the `filtersLayout()` method. It tak
 - `BelowContent` shows the form after the pagination bar, inside the table container, with no filter button.
 - `BeforeContent` and `AfterContent` show a block before or after the table.
 - `BeforeContentCollapsible` and `AfterContentCollapsible` put those blocks behind the toolbar's filter button, which toggles them.
+- `Hidden` draws no filter control at all. The filters still apply from their defaults, the address, the session and saved views, and their chips still show, so a table can be filtered from elsewhere on the page.
 
 The filter button appears for `Dropdown`, `Modal`, `BeforeContentCollapsible` and `AfterContentCollapsible`. `BeforeContent` and `AfterContent` draw no button, because their block is always visible and the button would toggle nothing. Choose the collapsible variants when the button should open and close the block.
 
@@ -225,6 +226,47 @@ Filter::make('created')
   <img className="hidden dark:block" src="/images/tables/filters/layout/column-span-dark.png" alt="Filter form whose date range spans two columns beside the Role filter" />
 </Frame>
 
+### Starting a filter on a column
+
+You may start a filter on a given column using `columnStart()` on the filter, in the same vocabulary as the layout components. A bare number applies from the `lg` breakpoint.
+
+## Placing the filters in your own layout
+
+You may arrange the filters yourself using the `filtersFormSchema()` method. Its closure receives `$filters`, each filter that draws in the form keyed by its name, and returns layout components that place them:
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+use App\Models\Post;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Schema\Filters\TernaryFilter;
+
+Table::make('posts')
+    ->query(Post::query())
+    ->columns([TextColumn::make('title')])
+    ->filters([
+        TernaryFilter::make('is_featured'),
+        TernaryFilter::make('has_comments'),
+        SelectFilter::make('author')->options(['1' => 'Ada', '2' => 'Grace']),
+    ])
+    ->filtersFormColumns(2)
+    ->filtersFormSchema(fn (array $filters): array => [
+        Section::make('Visibility')
+            ->schema([$filters['is_featured'], $filters['has_comments']])
+            ->columns(2)
+            ->columnSpanFull(),
+        $filters['author'],
+    ])
+```
+
+Each filter draws its own control where you put it, with the same pending values, Apply and Reset as the flat form. Only layout components and filters are accepted, so a field throws an `InvalidArgumentException`, as does placing one filter twice. A filter you leave out is drawn after your layout, in the order you declared it, so no filter disappears from the form. A filter placed in a table region with `placement()` is not in `$filters`. `filtersFormSchema()` has no effect on the `Hidden` layout, and throws there.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/tables/filters/layout/arranged.png" alt="Filter form with the date range in a section beside the Role filter" />
+  <img className="hidden dark:block" src="/images/tables/filters/layout/arranged-dark.png" alt="Filter form with the date range in a section beside the Role filter" />
+</Frame>
+
 ## Setting the form's width
 
 You may bound the box the form sits in using the `filtersFormWidth()` method. It takes one of the `Width` cases that a modal uses, or its string. It applies to `Dropdown`, `Modal` and the before and after layouts. By default, the dropdown's popover is 18rem wide:
@@ -253,6 +295,10 @@ Table::make('members')
 A form needs room for its fields, so the table accepts the widths from `Width::Small` to `Width::SixExtraLarge`. `Width::ExtraSmall`, `Width::SevenExtraLarge`, `Width::Screen` and `Width::Full` throw an `InvalidArgumentException`.
 
 `AboveContent`, `AboveContentCollapsible` and `BelowContent` draw the form inline at the full width of the table, so there is no box to bound. Setting a width on one of them throws an `InvalidArgumentException` when the table is serialized. If a table configuration default sets a width that an inline layout cannot use, clear it using `filtersFormWidth(null)`.
+
+## Limiting the dropdown's height
+
+You may bound how tall the dropdown grows using `filtersFormMaxHeight()`. It takes a plain CSS length, such as `'20rem'` or `'50vh'`, and the form scrolls inside it. Only the `Dropdown` layout reads it, so any other layout throws an `InvalidArgumentException`. Without it the dropdown fills the room the screen leaves.
 
 ## Renaming the filter trigger
 
@@ -373,6 +419,8 @@ Table::make('members')
 - `filtersLayout(FiltersLayout|string|Closure|null $layout)` Sets where the filter form appears.
 - `filtersFormColumns(int|array|Closure|null $columns)` Sets the number of columns in the form.
 - `filtersFormWidth(Width|string|Closure|null $width)` Sets the width of the box the form sits in.
+- `filtersFormMaxHeight(string|Closure|null $height)` Bounds the dropdown's height with a CSS length.
+- `filtersFormSchema(?Closure $schema)` Places the filters in your own layout. The closure receives `$filters` and returns layout components.
 
 ### Trigger and buttons
 

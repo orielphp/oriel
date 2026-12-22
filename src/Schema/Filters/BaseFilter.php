@@ -47,6 +47,9 @@ abstract class BaseFilter
     /** @var int|string|array<string, int|string|null>|Closure|null */
     private int|string|array|Closure|null $columnSpan = null;
 
+    /** @var int|string|array<string, int|string|null>|Closure|null */
+    private int|string|array|Closure|null $columnStart = null;
+
     private TableRegion|string|Closure|null $placement = null;
 
     /**
@@ -140,6 +143,28 @@ abstract class BaseFilter
         $this->columnSpan = $span;
 
         return $this;
+    }
+
+    /**
+     * The grid line the filter starts on in the filters form, the shared grid vocabulary.
+     *
+     * @param  int|string|array<string, int|string|null>|Closure|null  $start
+     */
+    public function columnStart(int|string|array|Closure|null $start): static
+    {
+        if ($start !== null && ! $start instanceof Closure) {
+            GridVocabulary::normalizeStart($start);
+        }
+
+        $this->columnStart = $start;
+
+        return $this;
+    }
+
+    /** Whether the filter is drawn in a table region instead of the filters form. */
+    public function isPlacedInRegion(): bool
+    {
+        return $this->evaluate($this->placement) !== null;
     }
 
     public function columnSpanFull(): static
@@ -607,6 +632,16 @@ abstract class BaseFilter
                 is_string($placement) => self::regionFrom($placement)->value,
                 default => throw new InvalidArgumentException(sprintf('The placement() closure on the filter "%s" must resolve to a TableRegion, its value, or null, got %s.', $this->name, get_debug_type($placement))),
             };
+        }
+
+        $start = $this->evaluate($this->columnStart);
+
+        if ($start !== null) {
+            if (! is_int($start) && ! is_string($start) && ! is_array($start)) {
+                throw new InvalidArgumentException(sprintf('The columnStart() closure on the filter "%s" must resolve to an integer, a string, a breakpoint array, or null, got %s.', $this->name, get_debug_type($start)));
+            }
+
+            $wire['columnStart'] = GridVocabulary::normalizeStart($start);
         }
 
         $span = $this->evaluate($this->columnSpan);

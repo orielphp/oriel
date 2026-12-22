@@ -265,7 +265,7 @@ final class ClosureBags
         LayoutComponent::class => ['configureUsing'],
         ModalTableSelect::class => ['tableSelect'],
         Summarizer::class => ['configureUsing'],
-        Table::class => ['columnManagerTriggerAction', 'exportUrlUsing', 'filtersApplyAction', 'filtersRemoveAllAction', 'filtersResetAction', 'filtersTriggerAction', 'importUrlUsing', 'modifyUngroupedRecordActionsUsing', 'recordLabelUsing', 'reorderPivot'],
+        Table::class => ['columnManagerTriggerAction', 'exportUrlUsing', 'filtersApplyAction', 'filtersFormMaxHeight', 'filtersFormSchema', 'filtersRemoveAllAction', 'filtersResetAction', 'filtersTriggerAction', 'importUrlUsing', 'modifyUngroupedRecordActionsUsing', 'recordLabelUsing', 'reorderPivot'],
     ];
 
     /**
