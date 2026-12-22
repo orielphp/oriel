@@ -171,3 +171,7 @@ The three bags land on three elements wherever v5 keeps them apart: the frame ta
 ## Amendment (2026-12-21, eighth): the record link bag resolves per record
 
 `extraRecordLinkAttributes()` kept one bag for the table and refused a closure that asked for the record, where v5 evaluates it for each record. A closure that reads the record now resolves per row, for a row that draws an anchor, and rides that row under the new reserved row key `_linkAttributes`. The table's own prop is then not sent, and every layer of the bag, literal or closure, resolves per row so declaration order folds as before. A bag no closure reads stays table level and costs the rows nothing. The per row result runs the belt and refuses an `href` as before. The key joins the reserved names a column cannot take, the wire protocol list and its count. No committed fixture changed, since no fixture sets a record link bag.
+
+## Amendment (2026-12-22): rows 15 and 16 are built on `NavigationGroup`
+
+The two setters were refused for "no panel", but v5 defines them on `NavigationGroup`, not on the panel, and a group is a builder Oriel has (ADR-0181). `NavigationGroup::extraSidebarAttributes()` now binds on the group's element in the sidebar and `extraTopbarAttributes()` on its menu in the top navigation, each with `merge`, raw as the other bags are. The shape guard is shared with the component bags (`Schema\Support\AttributeNames`). Parity row 319 reads `settled`: fourteen of the eighteen setters are built and four stay refused on absent substrate.

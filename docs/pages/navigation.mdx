@@ -136,6 +136,23 @@ You may keep a group open with `collapsible(false)`, which draws no toggle. `col
 
 A closed group stays closed when it holds the current page, as it does in Filament. The icon rail shows every item whatever was folded, and the top navigation draws each labeled group as a menu, so collapsing does not apply there. The ungrouped list has no heading and never collapses.
 
+### Adding attributes to a group
+
+You may pass extra HTML attributes to a group's element using `extraSidebarAttributes()` and `extraTopbarAttributes()`. The first lands on the group in the sidebar, and the second on the group's menu in the top navigation, so each draws only where it applies:
+
+```php
+use Oriel\Oriel\Navigation\NavigationGroup;
+use Oriel\Oriel\Oriel;
+
+Oriel::navigationGroups([
+    NavigationGroup::make('Shop')
+        ->extraSidebarAttributes(['class' => 'featured-sidebar-group'])
+        ->extraTopbarAttributes(['class' => 'featured-topbar-group']),
+]);
+```
+
+Pass `merge: true` to keep the earlier layers, whose keys the later ones win over. Both take a closure that returns the array, which runs when the navigation is built. The attributes reach the page as written, with no escaping, so never build a name or value from input you do not control.
+
 ## Nesting items
 
 An item may sit one level under another item of the same group. Set `$navigationParentItem` to the label of the parent, or call `parentItem()` on an item you build. The parent needs an icon, and the child follows the parent's group:
@@ -396,6 +413,7 @@ On `Oriel`:
 On `NavigationGroup`:
 
 - `make(string|Closure $label)`, `label()`, `icon(string|Closure|null $icon)`, `collapsed(bool|Closure $condition = true)` and `collapsible(bool|Closure|null $condition = true)`.
+- `extraSidebarAttributes(array|Closure $attributes, bool $merge = false)` and `extraTopbarAttributes(array|Closure $attributes, bool $merge = false)` Add attributes to the group's element in the sidebar and in the top navigation.
 
 On `NavigationItem`:
 

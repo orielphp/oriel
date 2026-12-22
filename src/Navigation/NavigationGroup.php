@@ -6,6 +6,8 @@ namespace Oriel\Oriel\Navigation;
 
 use Closure;
 use Illuminate\Container\Container;
+use InvalidArgumentException;
+use Oriel\Oriel\Schema\Support\AttributeNames;
 use Oriel\Oriel\Support\Registrations;
 
 /**
@@ -23,6 +25,12 @@ final class NavigationGroup
 
     /** @var list<NavigationItem> */
     private array $items = [];
+
+    /** @var list<array<string, mixed>|Closure> */
+    private array $extraSidebarAttributes = [];
+
+    /** @var list<array<string, mixed>|Closure> */
+    private array $extraTopbarAttributes = [];
 
     private function __construct(private string|Closure $label) {}
 
@@ -63,6 +71,32 @@ final class NavigationGroup
     }
 
     /**
+     * v5's `extraSidebarAttributes()`: attributes on the group's element in the sidebar, raw as
+     * `extraAttributes()` is. `merge: true` adds a layer whose keys win over those before it.
+     *
+     * @param  array<string, mixed>|Closure  $attributes
+     */
+    public function extraSidebarAttributes(array|Closure $attributes, bool $merge = false): self
+    {
+        $this->extraSidebarAttributes = self::layer($this->extraSidebarAttributes, $attributes, $merge);
+
+        return $this;
+    }
+
+    /**
+     * v5's `extraTopbarAttributes()`: attributes on the group's menu in the top navigation, which
+     * the sidebar never draws.
+     *
+     * @param  array<string, mixed>|Closure  $attributes
+     */
+    public function extraTopbarAttributes(array|Closure $attributes, bool $merge = false): self
+    {
+        $this->extraTopbarAttributes = self::layer($this->extraTopbarAttributes, $attributes, $merge);
+
+        return $this;
+    }
+
+    /**
      * The items a sub navigation draws under this group (v5's `NavigationGroup::items()`). The
      * sidebar ignores them: its items name a group with `NavigationItem::group()`.
      *
@@ -94,7 +128,7 @@ final class NavigationGroup
     /**
      * @internal
      *
-     * @return array{icon?: string, collapsed?: true, collapsible?: false}
+     * @return array{icon?: string, collapsed?: true, collapsible?: false, extraSidebarAttributes?: array<string, mixed>, extraTopbarAttributes?: array<string, mixed>}
      */
     public function attributes(): array
     {
@@ -113,7 +147,49 @@ final class NavigationGroup
             $attributes['collapsed'] = true;
         }
 
+        foreach (['extraSidebarAttributes' => $this->extraSidebarAttributes, 'extraTopbarAttributes' => $this->extraTopbarAttributes] as $key => $layers) {
+            if (($bag = self::fold($layers)) !== []) {
+                $attributes[$key] = $bag;
+            }
+        }
+
         return $attributes;
+    }
+
+    /**
+     * @param  list<array<string, mixed>|Closure>  $layers
+     * @param  array<string, mixed>|Closure  $attributes
+     * @return list<array<string, mixed>|Closure>
+     */
+    private static function layer(array $layers, array|Closure $attributes, bool $merge): array
+    {
+        if (is_array($attributes)) {
+            AttributeNames::assert($attributes);
+        }
+
+        return $merge ? [...$layers, $attributes] : [$attributes];
+    }
+
+    /**
+     * @param  list<array<string, mixed>|Closure>  $layers
+     * @return array<string, mixed>
+     */
+    private static function fold(array $layers): array
+    {
+        $bag = [];
+
+        foreach ($layers as $layer) {
+            $resolved = self::value($layer);
+
+            if (! is_array($resolved)) {
+                throw new InvalidArgumentException(sprintf('An extra attributes closure must return an array of attributes, and this one returned %s.', get_debug_type($resolved)));
+            }
+
+            AttributeNames::assert($resolved);
+            $bag = [...$bag, ...$resolved];
+        }
+
+        return $bag;
     }
 
     private static function text(mixed $value): ?string

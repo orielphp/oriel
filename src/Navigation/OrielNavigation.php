@@ -119,7 +119,7 @@ final class OrielNavigation
             ...array_map(static function (string|int $label) use ($groups, $declared): array {
                 $group = $declared[$label] ?? null;
 
-                /** @var array{label: string, icon?: string, collapsed?: true, collapsible?: false, items: list<array<string, mixed>>} */
+                /** @var array{label: string, icon?: string, collapsed?: true, collapsible?: false, extraSidebarAttributes?: array<string, mixed>, extraTopbarAttributes?: array<string, mixed>, items: list<array<string, mixed>>} */
                 return ['label' => (string) $label, ...($group instanceof NavigationGroup ? $group->attributes() : self::undeclared()), 'items' => $groups[$label]];
             }, $labels),
         ]];

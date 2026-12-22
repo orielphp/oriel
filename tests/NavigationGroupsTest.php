@@ -124,3 +124,36 @@ it('ends a group declaration and the panel switch with the request that made the
 
     expect(array_diff_key(ngGroups()[0], ['items' => 1]))->toBe(['label' => 'Alpha']);
 });
+
+it('sends a group\'s sidebar and topbar bags as the author wrote them, folded in declaration order, and nothing when unset', function (): void {
+    Oriel::navigationItems([ngItem('A', 'Alpha'), ngItem('B', 'Beta')]);
+    Oriel::navigationGroups([
+        NavigationGroup::make('Alpha')
+            ->extraSidebarAttributes(['class' => 'one', 'data-a' => '1'])
+            ->extraSidebarAttributes(['class' => 'two'], merge: true)
+            ->extraTopbarAttributes(fn (): array => ['data-top' => 'yes']),
+        NavigationGroup::make('Beta'),
+    ]);
+
+    $groups = ngGroups();
+
+    expect($groups[0])->toMatchArray(['extraSidebarAttributes' => ['class' => 'two', 'data-a' => '1'], 'extraTopbarAttributes' => ['data-top' => 'yes']])
+        ->and($groups[1])->not->toHaveKey('extraSidebarAttributes')->not->toHaveKey('extraTopbarAttributes');
+});
+
+it('replaces earlier bags without merge, and refuses a name that cannot be an attribute or a closure that returns no array', function (): void {
+    Oriel::navigationItems([ngItem('A', 'Alpha')]);
+    Oriel::navigationGroups([NavigationGroup::make('Alpha')->extraSidebarAttributes(['data-a' => '1'])->extraSidebarAttributes(['data-b' => '2'])]);
+
+    expect(ngGroups()[0]['extraSidebarAttributes'])->toBe(['data-b' => '2'])
+        ->and(fn () => NavigationGroup::make('X')->extraTopbarAttributes(['bad name' => '1']))->toThrow(InvalidArgumentException::class, 'cannot be an HTML attribute name')
+        ->and(fn () => NavigationGroup::make('X')->extraSidebarAttributes(['data-flag']))->toThrow(InvalidArgumentException::class, 'non-empty string');
+
+    Oriel::navigationGroups([NavigationGroup::make('Alpha')->extraSidebarAttributes(fn (): string => 'nope')]);
+
+    expect(fn () => ngGroups())->toThrow(InvalidArgumentException::class, 'must return an array');
+
+    Oriel::navigationGroups([NavigationGroup::make('Alpha')->extraTopbarAttributes(fn (): array => ['bad name' => '1'])]);
+
+    expect(fn () => ngGroups())->toThrow(InvalidArgumentException::class, 'cannot be an HTML attribute name');
+});

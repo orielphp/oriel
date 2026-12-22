@@ -38,6 +38,8 @@ const ORIEL_EXTRA_ATTRIBUTE_SURFACES = [
     'Oriel\Oriel\Schema\Components\Table\Concerns\HasChromeAttributes::extraPaginationAttributes',
     'Oriel\Oriel\Schema\Components\Fields\Concerns\HasTriggerAttributes::extraTriggerAttributes',
     'Oriel\Oriel\Schema\Entries\Entry::extraEntryWrapperAttributes',
+    'Oriel\Oriel\Navigation\NavigationGroup::extraSidebarAttributes',
+    'Oriel\Oriel\Navigation\NavigationGroup::extraTopbarAttributes',
     'Oriel\Oriel\Schema\Columns\ColumnGroup::extraHeaderAttributes',
     'Oriel\Oriel\Schema\Columns\Column::extraHeaderAttributes',
     'Oriel\Oriel\Schema\Columns\Column::extraCellAttributes',
