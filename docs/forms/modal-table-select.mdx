@@ -184,7 +184,7 @@ ModalTableSelect::make('project_id')
     ->tableArguments(['status' => 'active'])
 ```
 
-A closure may read the form as the user has it, with `$get`, `$state`, `$record` and `$operation`, so the table can follow another field. The table is then asked for on each opening with the form's current values. Treat them as user input. The closure decides what the table offers, so read a value and narrow by it rather than trust it as a scope.
+A closure may read the form as the user has it, with `$get`, `$state`, `$record` and `$operation`, so the table can follow another field. The table is then asked for on each opening with the form's current values. Treat them as user input. The closure decides what the table offers, so read a value and narrow by it rather than trust it as a scope. Outside a repeater, a builder and an option form, a page registered without [`Page::route()`](/pages/overview) draws this table with the page, and the table's own requests carry no form values.
 
 ```php
 use App\Tables\ProjectsModalPickerTable;
