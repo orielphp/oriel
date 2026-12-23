@@ -1392,7 +1392,7 @@ abstract class Page implements HasMiddleware
                 return back();
             }
 
-            RateLimiter::hit($limiterKey);
+            RateLimiter::increment($limiterKey);
         }
 
         $named = [
