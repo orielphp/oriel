@@ -178,19 +178,19 @@ it('keeps the 31 shell points chrome and the page points not', function (): void
 it('takes actions only in the user menu profile points, and says so', function (string $hook): void {
     OrielView::registerRenderHook(PanelsRenderHook::from($hook), fn (): Text => Text::make('not an action'));
 
-    expect(fn () => rchProps())->toThrow(Throwable::class, 'takes actions only');
+    expect(fn () => rchProps())->toThrow(RuntimeException::class, 'takes actions only');
 })->with(['before' => 'user-menu.profile.before', 'after' => 'user-menu.profile.after']);
 
 it('refuses a confirming action in a user menu profile point, and names the way out', function (string $hook): void {
     OrielView::registerRenderHook(PanelsRenderHook::from($hook), fn (): Action => Action::make('Wipe')->key('wipe')->requiresConfirmation()->action(fn () => null));
 
-    expect(fn () => rchProps())->toThrow(Throwable::class, 'cannot require confirmation');
+    expect(fn () => rchProps())->toThrow(RuntimeException::class, 'cannot require confirmation');
 })->with(['before' => 'user-menu.profile.before', 'after' => 'user-menu.profile.after']);
 
 it('refuses a table in a new shell point too, and a form', function (string $hook): void {
     OrielView::registerRenderHook(PanelsRenderHook::from($hook), fn (): Table => Table::make('t')->records(fn (): array => []));
 
-    expect(fn () => rchProps())->toThrow(Throwable::class, 'cannot go in a chrome hook');
+    expect(fn () => rchProps())->toThrow(RuntimeException::class, 'cannot go in a chrome hook');
 })->with(['sidebar' => 'sidebar.nav.start', 'topbar' => 'topbar.end', 'search' => 'global-search.start', 'user menu' => 'user-menu.before']);
 
 it('adds no key and no byte when no chrome hook matches the page', function (): void {
@@ -264,7 +264,7 @@ it('keeps the hook regions out of the declared regions, so the envelope check ho
 it('refuses a string, and a table, region or form node, in a chrome point', function (Closure $returns, string $message): void {
     OrielView::registerRenderHook(PanelsRenderHook::Footer, $returns);
 
-    expect(fn () => rchProps())->toThrow(Throwable::class, $message);
+    expect(fn () => rchProps())->toThrow(RuntimeException::class, $message);
 })->with([
     'string' => [fn (): string => '<b>x</b>', 'never returns markup'],
     'table' => [fn (): Table => Table::make('t')->records(fn (): array => []), 'cannot go in a chrome hook'],

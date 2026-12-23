@@ -413,9 +413,10 @@ it('refuses a completeEdit naming a column the table never made editable, loudly
 it('treats an undeclared hook as a no-op on both sides', function (): void {
     $table = editableTasksFixtureTable();
 
-    expect($table->validateEdit('status', 'doing', editableTasksRow()))->toBe('doing')
-        ->and(fn () => $table->completeEdit('status', 'doing', editableTasksRow()))
-        ->not->toThrow(Throwable::class);
+    expect($table->validateEdit('status', 'doing', editableTasksRow()))->toBe('doing');
+
+    // Anything it throws fails the test on its own.
+    $table->completeEdit('status', 'doing', editableTasksRow());
 });
 
 it('replaces a previously declared hook rather than appending, and clears on null', function (): void {

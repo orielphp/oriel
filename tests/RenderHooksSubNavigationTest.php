@@ -188,15 +188,16 @@ it('sends no slot and changes no byte when no sub navigation hook is registered'
         ->and(json_encode(rshSubNavigation(), JSON_THROW_ON_ERROR))->toBe($without);
 });
 
-it('refuses a string, and a table, region or form node, in a sub navigation slot', function (Closure $returns, string $message): void {
+it('refuses a string, and a table, region or form node, in a sub navigation slot', function (Closure $returns, string $exception, string $message): void {
+    $this->withoutExceptionHandling();
     OrielView::registerRenderHook(PanelsRenderHook::from('page.sub-navigation.start.before'), $returns);
 
-    expect(fn () => rshSubNavigation())->toThrow(Throwable::class, $message);
+    expect(fn () => rshSubNavigation())->toThrow($exception, $message);
 })->with([
-    'string' => [fn (): string => '<b>x</b>', 'never returns markup'],
-    'table' => [fn (): Table => Table::make('t')->records(fn (): array => []), 'cannot go in the sub navigation'],
-    'region' => [fn (): Region => Region::make('r'), 'cannot go in the sub navigation'],
-    'form' => [fn (): Form => Form::make()->schema([]), 'cannot go in the sub navigation'],
+    'string' => [fn (): string => '<b>x</b>', RuntimeException::class, 'never returns markup'],
+    'table' => [fn (): Table => Table::make('t')->records(fn (): array => []), InvalidArgumentException::class, 'cannot go in the sub navigation'],
+    'region' => [fn (): Region => Region::make('r'), InvalidArgumentException::class, 'cannot go in the sub navigation'],
+    'form' => [fn (): Form => Form::make()->schema([]), InvalidArgumentException::class, 'cannot go in the sub navigation'],
 ]);
 
 it('scopes a sub navigation hook to a resource or a page', function (): void {
@@ -243,7 +244,8 @@ it('draws no tab slot on a list without tabs', function (): void {
 });
 
 it('refuses a string in a tab slot', function (): void {
+    $this->withoutExceptionHandling();
     OrielView::registerRenderHook(PanelsRenderHook::from('resource.tabs.end'), fn (): string => 'x');
 
-    expect(fn () => inertiaPage('/rsh-posts'))->toThrow(Throwable::class);
+    expect(fn () => inertiaPage('/rsh-posts'))->toThrow(RuntimeException::class, 'never returns markup');
 });
