@@ -82,7 +82,7 @@ trait InteractsWithRelationship
     /**
      * The relation on a model of the form's class, refused unless it is one this field can hold.
      *
-     * @return Relation<covariant Model, covariant Model, *>|null
+     * @return Relation<Model, Model, *>|null
      */
     public function getRelationship(?Model $record = null): ?Relation
     {
