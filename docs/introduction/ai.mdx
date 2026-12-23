@@ -1,0 +1,53 @@
+---
+title: "AI-assisted development"
+description: "Install Oriel's agent skills with Laravel Boost so your coding agent writes Oriel code, and give it these docs as Markdown, llms.txt or an MCP server."
+keywords: ["AI", "agent", "Laravel Boost", "agent skills", "Claude Code", "Cursor", "Copilot", "llms.txt", "MCP"]
+---
+
+Oriel ships agent skills for [Laravel Boost](https://laravel.com/docs/boost). A skill tells your coding agent how Oriel differs from what it already knows, such as Filament, and where to look. It loads only when a task calls for it.
+
+## Installing the skills
+
+You may install Laravel Boost as a development dependency and run its installer:
+
+```bash
+composer require laravel/boost --dev
+
+php artisan boost:install
+```
+
+When the installer asks which features to configure, select **Agent Skills**. When it asks which third party guidelines and skills to install, select `oriel/oriel` and `@orielphp/vue3`.
+
+Boost finds a skill only in a package your application requires directly. Keep `oriel/oriel` in your `composer.json` and `@orielphp/vue3` in your `package.json`, as [installation](/introduction/installation) describes, and install your Node packages before you run the installer.
+
+The installer copies each skill into the skills directory of every agent you pick. For example, you should find an `oriel-development/SKILL.md` file there.
+
+## Updating the skills
+
+After you update Oriel, you may refresh the copied skills with the `boost:update` command:
+
+```bash
+php artisan boost:update
+```
+
+If you installed Boost without Agent Skills, run `boost:install` again and select them.
+
+## What the skills cover
+
+| Skill | Package | Covers |
+| --- | --- | --- |
+| `oriel-development` | `oriel/oriel` | Pages, resources, relation managers, tables, forms, infolists, actions, notifications, widgets, navigation, render hooks, testing and the differences from Filament |
+| `oriel-vue3-development` | `@orielphp/vue3` | Setting up the renderer, its options, custom components, fields and columns, theming, the shell and render hook slots |
+
+You may replace a skill with your own of the same name, for example at `.ai/skills/oriel-development/SKILL.md`.
+
+## Giving your agent the documentation
+
+Boost's documentation search does not cover Oriel. The skills link to this site instead, which your agent may read in these ways:
+
+| Address | What it serves |
+| --- | --- |
+| [`/llms.txt`](https://oriel.mintlify.site/llms.txt) | Every page with its description |
+| [`/llms-full.txt`](https://oriel.mintlify.site/llms-full.txt) | The whole site in one file |
+| Any page URL with `.md` appended | That page as Markdown |
+| `https://oriel.mintlify.site/mcp` | A search [MCP server](https://modelcontextprotocol.io) that you may add to your agent |

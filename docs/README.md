@@ -10,6 +10,7 @@ The documentation site is built with Mintlify from the `.mdx` files listed under
 
 - [Overview](introduction/overview.mdx)
 - [Installation](introduction/installation.mdx)
+- [AI-assisted development](introduction/ai.mdx)
 - [Getting started](introduction/getting-started.mdx)
 - [Coming from Filament](introduction/coming-from-filament.mdx)
 - [Release notes](introduction/release-notes.mdx)

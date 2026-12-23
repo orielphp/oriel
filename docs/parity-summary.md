@@ -1,10 +1,10 @@
 # Oriel vs Filament v5: the short version
 
-A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 282 rows.
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 283 rows.
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_282 rows: 202 full, 2 partial, 1 missing, 16 rejected, 34 settled, 27 oriel-only._
+_283 rows: 203 full, 2 partial, 1 missing, 16 rejected, 34 settled, 27 oriel-only._
 
 ## How to read the numbers
 
@@ -108,7 +108,7 @@ _35 rows: 22 full, 0 partial, 0 missing, 5 rejected, 5 settled, 3 oriel-only._
 
 ## API idioms (make / configureUsing / closures)
 
-_12 rows: 10 full, 0 partial, 0 missing, 1 rejected, 1 settled, 0 oriel-only._
+_13 rows: 11 full, 0 partial, 0 missing, 1 rejected, 1 settled, 0 oriel-only._
 
 **Whole.** Fluent conventions ported closely: `make()`, `configureUsing()`, closure visibility with the Operation enum, reflection-based utility injection with v5's whole set (`$get`, `$set`, `$record`, `$state` and the rest), and serialization-time evaluation.
 
