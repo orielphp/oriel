@@ -119,7 +119,8 @@ it('leaves a write that lands during a follow-up read in the store', function (s
 
     expect(srrStored($id))->toHaveKey('errors')
         ->and(srrStored($id)['_flash']['old'])->toBe(['errors']);
-})->with(['file', 'array']);
+// Keyed: Pest 4 calls a bare ['file', 'array'] as File::array() once the alias is loaded.
+})->with(['file' => ['file'], 'array' => ['array']]);
 
 it('still writes a background read that changed the session, keeping what was flashed pending', function (): void {
     config()->set('session.driver', 'file');
