@@ -165,10 +165,17 @@ it('keeps each driver its own JSON arrow compilation, which a naive raw clause w
         $arrows[$driver] = $grammar->wrap('meta->tag');
     }
 
+    // Laravel 13.49 added a json_query() fallback to MariaDB's arrow, and CI runs both sides of it.
+    expect($arrows['mariadb'])->toBeIn([
+        'json_value(`meta`, \'$."tag"\')',
+        'coalesce(json_value(`meta`, \'$."tag"\'), json_query(`meta`, \'$."tag"\'))',
+    ]);
+
+    unset($arrows['mariadb']);
+
     expect($arrows)->toBe([
         'sqlite' => 'json_extract("meta", \'$."tag"\')',
         'mysql' => 'json_unquote(json_extract(`meta`, \'$."tag"\'))',
-        'mariadb' => 'json_value(`meta`, \'$."tag"\')',
         'pgsql' => '"meta"->>\'tag\'',
         'sqlsrv' => 'json_value([meta], \'$."tag"\')',
     ]);
