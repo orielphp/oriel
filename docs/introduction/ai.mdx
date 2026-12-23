@@ -16,11 +16,17 @@ composer require laravel/boost --dev
 php artisan boost:install
 ```
 
-When the installer asks which features to configure, select **Agent Skills**. When it asks which third party guidelines and skills to install, select `oriel/oriel` and `@orielphp/vue3`.
+The installer asks three questions that matter here:
+
+- `Which Boost features would you like to configure?` Every feature is preselected. Keep **Agent Skills** selected.
+- `Which third-party AI guidelines/skills would you like to install?` Nothing is preselected. Select `oriel/oriel (skills)` and `@orielphp/vue3 (skills)`.
+- `Which AI agents would you like to configure?` Select the agents you use.
+
+Run the command without flags. On a new application `boost:install --skills` records no agents, and `boost:update` then refuses to run.
 
 Boost finds a skill only in a package your application requires directly. Keep `oriel/oriel` in your `composer.json` and `@orielphp/vue3` in your `package.json`, as [installation](/introduction/installation) describes, and install your Node packages before you run the installer.
 
-The installer copies each skill into the skills directory of every agent you pick. For example, you should find an `oriel-development/SKILL.md` file there.
+The installer copies each skill, with its reference files, into the skills directory of every agent you pick. For Claude Code you should find `.claude/skills/oriel-development/SKILL.md` and `.claude/skills/oriel-vue3-development/SKILL.md`. Boost installs skills of its own beside them.
 
 ## Updating the skills
 

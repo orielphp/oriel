@@ -2469,12 +2469,13 @@ async function main() {
         copyFileSync(database, copy);
     }
 
+    // Laravel Boost, a playground dev dependency, would inject its log script into every page.
     // --no-reload keeps DB_DATABASE: the reloading server rebuilds the environment from .env.
     const server = spawn(php, ['artisan', 'serve', '--no-reload', '--host=127.0.0.1', `--port=${port}`], {
         cwd: playground,
         // The browser checks cookie expiry against the real clock, so cookies stamped from the
         // frozen one need a lifetime that outlasts the gap, or the session and CSRF token drop.
-        env: { ...process.env, ...phpEnv, DB_DATABASE: copy, APP_URL: base, SESSION_LIFETIME: '5256000', ...(options.seed ? { LARAVEL_STORAGE_PATH: storage } : {}) },
+        env: { ...process.env, ...phpEnv, DB_DATABASE: copy, APP_URL: base, SESSION_LIFETIME: '5256000', BOOST_BROWSER_LOGS_WATCHER: 'false', ...(options.seed ? { LARAVEL_STORAGE_PATH: storage } : {}) },
         stdio: ['ignore', 'ignore', 'inherit'],
     });
 

@@ -28,10 +28,26 @@ Neither package ships a guideline. A guideline is loaded into every session of e
 
 The frontmatter, the reference files, the Oriel classes and members named in PHP, the exports, entry points, tokens and `data-slot` hooks named for Vue, the documentation pages linked and the contents of the npm tarball. PHP examples are parsed, not run. Plain prose claims are not checked.
 
-## Not verified
+## Not verified at the time of the decision
 
 No real `boost:install` has been run against either package, since installing Boost was not approved. That the installer lists both packages and copies both skills rests on the source above.
 
 ## Consequences
 
 An API change that a skill names fails a test. A new area of the library needs a line in a skill by hand, and nothing enforces that.
+
+## Amendment 1 (2026-12-23): the install is proven
+
+Laravel Boost 2.11.2 (with laravel/roster 1.1.1 and laravel/mcp 1.4.0) was installed in the playground as a development dependency, with the maintainer's approval. The playground requires `oriel/oriel` through a symlinked Composer path repository and `@orielphp/vue3` through `file:`. This supersedes "Not verified" above.
+
+Observed:
+
+1. The installer offered exactly `oriel/oriel (skills)` and `@orielphp/vue3 (skills)`, with neither preselected.
+2. With only Agent Skills and Claude Code selected, both skills arrived in `.claude/skills/<name>` as real copies, beside Boost's own. All 15 files were byte identical to their sources, so Boost's Markdown formatting changed nothing, and every reference link resolved. Nothing was written to `.ai/skills`, which is for an application's own skills.
+3. `boost:update` picked up a changed reference file.
+4. `boost:install --skills` on an application with no `boost.json` stores no `agents`, and `boost:update` then fails with "Please set up Boost with [php artisan boost:install] first". The documentation says to run the command without flags.
+5. Boost boots when the environment is `local` or debug is on, never under `testing`, and then adds a script to the pages of the `web` middleware group. The screenshot tool sets `BOOST_BROWSER_LOGS_WATCHER=false` for the server it starts.
+
+The playground keeps the proof: a feature test asks Boost's discovery classes for both skills.
+
+Still not verified: agents other than Claude Code, an install from a registry package rather than a local checkout, and whether an agent writes better code with the skills.
