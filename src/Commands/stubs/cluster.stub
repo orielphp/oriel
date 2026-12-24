@@ -1,0 +1,10 @@
+<?php
+
+namespace {{ namespace }};
+
+use Oriel\Oriel\Clusters\Cluster;
+
+class {{ class }} extends Cluster
+{
+    protected static ?string $navigationIcon = 'folder';
+}

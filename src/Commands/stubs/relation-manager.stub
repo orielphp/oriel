@@ -1,0 +1,33 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ imports }}
+
+class {{ class }} extends RelationManager
+{
+    protected static string $relationship = '{{ relationship }}';
+
+    protected static ?string $recordTitleAttribute = '{{ title }}';
+
+    protected static ?string $storeRequest = {{ storeRequest }}::class;
+
+    protected static ?string $updateRequest = {{ updateRequest }}::class;
+
+    public function form(Form $form): Form
+    {
+        return $form->schema([
+{{ fields }}
+        ]);
+    }
+
+    public function table(Table $table): Table
+    {
+        $owned = static::for($this->getOwnerRecord(), {{ resource }}::class);
+
+        return $table
+            ->columns([
+{{ columns }}
+            ]){{ actions }};
+    }{{ methods }}
+}

@@ -1,0 +1,18 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ imports }}
+
+class {{ class }} extends Page
+{{{ properties }}
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            //
+        ];
+    }
+}

@@ -1,0 +1,28 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ imports }}
+
+class {{ class }} extends Exporter
+{
+    protected static ?string $model = {{ model }}::class;
+
+    public static function getColumns(): array
+    {
+        return [
+{{ columns }}
+        ];
+    }
+
+    public static function getCompletedNotificationBody(Export $export): string
+    {
+        $body = 'Your {{ label }} export has completed and '.number_format($export->successful_rows).' '.Str::plural('row', $export->successful_rows).' exported.';
+
+        if (($failed = $export->getFailedRowsCount()) > 0) {
+            $body .= ' '.number_format($failed).' '.Str::plural('row', $failed).' failed to export.';
+        }
+
+        return $body;
+    }
+}

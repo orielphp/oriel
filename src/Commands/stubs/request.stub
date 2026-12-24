@@ -1,0 +1,18 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ imports }}
+
+class {{ class }} extends SchemaFormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function schema(): Form
+    {
+        return {{ schema }};
+    }
+}

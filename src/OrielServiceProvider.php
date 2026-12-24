@@ -12,6 +12,12 @@ use Inertia\Inertia;
 use Oriel\Oriel\Actions\ActionLifecycle;
 use Oriel\Oriel\Commands\CacheComponentsCommand;
 use Oriel\Oriel\Commands\ClearCachedComponentsCommand;
+use Oriel\Oriel\Commands\MakeClusterCommand;
+use Oriel\Oriel\Commands\MakeExporterCommand;
+use Oriel\Oriel\Commands\MakeImporterCommand;
+use Oriel\Oriel\Commands\MakePageCommand;
+use Oriel\Oriel\Commands\MakeRelationManagerCommand;
+use Oriel\Oriel\Commands\MakeResourceCommand;
 use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Results\CreatedOption;
@@ -114,7 +120,11 @@ class OrielServiceProvider extends PackageServiceProvider
             ->name('oriel')
             ->hasTranslations()
             ->hasConfigFile()
-            ->hasCommands([PruneUploadsCommand::class, CacheComponentsCommand::class, ClearCachedComponentsCommand::class])
+            ->hasCommands([
+                PruneUploadsCommand::class, CacheComponentsCommand::class, ClearCachedComponentsCommand::class,
+                MakeResourceCommand::class, MakePageCommand::class, MakeRelationManagerCommand::class,
+                MakeClusterCommand::class, MakeExporterCommand::class, MakeImporterCommand::class,
+            ])
             ->hasMigrations(['create_exports_table', 'create_imports_table', 'create_failed_import_rows_table']);
     }
 
