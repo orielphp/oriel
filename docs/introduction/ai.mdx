@@ -1,12 +1,12 @@
 ---
 title: "AI-assisted development"
-description: "Install Oriel's agent skills with Laravel Boost so your coding agent writes Oriel code, and give it these docs as Markdown, llms.txt or an MCP server."
-keywords: ["AI", "agent", "Laravel Boost", "agent skills", "Claude Code", "Cursor", "Copilot", "llms.txt", "MCP"]
+description: "Install Oriel's agent skills with Laravel Boost, the skills CLI or a plain copy, and give your coding agent these docs as Markdown, llms.txt or MCP."
+keywords: ["AI", "agent", "Laravel Boost", "agent skills", "skills CLI", "npx skills", "Claude Code", "Cursor", "Copilot", "llms.txt", "MCP"]
 ---
 
-Oriel ships agent skills for [Laravel Boost](https://laravel.com/docs/boost). A skill tells your coding agent how Oriel differs from what it already knows, such as Filament, and where to look. It loads only when a task calls for it.
+Oriel ships agent skills, which you may install with [Laravel Boost](https://laravel.com/docs/boost) or [without it](#installing-without-boost). A skill tells your coding agent how Oriel differs from what it already knows, such as Filament, and where to look. It loads only when a task calls for it.
 
-## Installing the skills
+## Installing the skills with Boost
 
 You may install Laravel Boost as a development dependency and run its installer:
 
@@ -37,6 +37,36 @@ php artisan boost:update
 ```
 
 If you installed Boost without Agent Skills, run `boost:install` again and select them.
+
+## Installing without Boost
+
+If your application does not use Boost, you may install the skills with the [`skills` CLI](https://github.com/vercel-labs/skills). Run it from your application's root, once for each package:
+
+```bash
+npx skills add orielphp/oriel
+
+npx skills add orielphp/oriel-vue3
+```
+
+The command asks which agents to install for. It records what it installed in `skills-lock.json`, and the `update` command refreshes the skills:
+
+```bash
+npx skills update oriel-development oriel-vue3-development
+```
+
+The CLI takes the skills from each repository's default branch, which may describe a newer Oriel than the one you have installed.
+
+If you would rather add no tool, you may copy the skills out of your installed packages. The copy matches the version you have installed. For Claude Code, run these commands from your application's root, and use your own agent's skills directory otherwise:
+
+```bash
+mkdir -p .claude/skills
+
+cp -R vendor/oriel/oriel/resources/boost/skills/. .claude/skills/
+
+cp -R node_modules/@orielphp/vue3/resources/boost/skills/. .claude/skills/
+```
+
+Run the copy commands again after you update Oriel.
 
 ## What the skills cover
 

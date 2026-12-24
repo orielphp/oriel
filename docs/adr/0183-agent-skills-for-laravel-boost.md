@@ -51,3 +51,15 @@ Observed:
 The playground keeps the proof: a feature test asks Boost's discovery classes for both skills.
 
 Still not verified: agents other than Claude Code, an install from a registry package rather than a local checkout, and whether an agent writes better code with the skills.
+
+## Amendment 2 (2026-12-24): installing without Boost
+
+Not every application uses Laravel Boost. The documentation now gives two more routes: the `skills` CLI from vercel-labs (`npx skills add <owner/repo>`) and a plain copy of `resources/boost/skills` out of the installed Composer and npm packages. The skills stay where they are, and each repository's root `skills.sh.json` names that folder for the CLI.
+
+Observed with `skills` 1.12.2, given each local checkout as the source, with `--agent claude-code --skill '*' --copy -y`:
+
+1. It found one skill per repository and installed it to `.claude/skills/<name>`, byte identical to its source with every reference file.
+2. It wrote `skills-lock.json` in the project.
+
+Still not verified: `owner/repo` sources and `skills update`, since the repositories are not public yet, and agents other than Claude Code. The manual copy takes the installed version, while the CLI takes the repository's default branch.
+
