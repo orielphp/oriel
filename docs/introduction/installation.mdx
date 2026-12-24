@@ -6,6 +6,14 @@ keywords: ["install", "installation", "requirements", "composer", "npm", "setup"
 
 This page lists what Oriel needs and installs the `oriel/oriel` Composer package and the `@orielphp/vue3` renderer. [Getting started](/introduction/getting-started) then wires the renderer and serves your first page.
 
+## Setting up with a coding agent
+
+To have a coding agent do the setup, you may paste this prompt into it from your application's root:
+
+```text
+Set up Oriel in this Laravel application. First read https://oriel.mintlify.site/introduction/installation.md and follow its requirements and installation steps in order. Oriel is not on Packagist or npm yet, so ask me where my checkouts of oriel and oriel-vue3 are before you install anything. Then follow https://oriel.mintlify.site/introduction/getting-started.md to wire the renderer and serve the first page, and https://oriel.mintlify.site/introduction/ai.md to install the Oriel agent skills. If this application does not meet a requirement or a step fails, stop and tell me instead of working around it. When you finish, run `composer show oriel/oriel`, `npm ls @orielphp/vue3`, `npm run build` and `php artisan route:list`, and report whether both packages are listed, the build passed and the new page has a route.
+```
+
 ## Requirements
 
 - PHP 8.5 or newer
