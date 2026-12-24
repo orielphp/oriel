@@ -28,6 +28,7 @@ const PROTOCOL_FOREIGN_UNDERSCORE = [
     '_table_select' => 'a suffix appended to a field name to build an action key',
     '__KEY__' => 'a placeholder swapped out before anything serializes',
     '__invoke' => 'PHP\'s invokable method, named in a route action',
+    '_id' => 'a database column suffix the generators read',
 ];
 
 /**
