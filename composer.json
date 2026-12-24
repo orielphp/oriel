@@ -2,11 +2,18 @@
     "name": "oriel/oriel",
     "description": "Server-driven UI for Laravel: PHP schema builders that serialise to a wire tree a Vue renderer draws",
     "keywords": [
-        "Oriel",
+        "oriel",
         "laravel",
-        "oriel"
+        "inertia",
+        "vue",
+        "server-driven-ui"
     ],
     "homepage": "https://github.com/orielphp/oriel",
+    "support": {
+        "issues": "https://github.com/orielphp/oriel/issues",
+        "source": "https://github.com/orielphp/oriel",
+        "docs": "https://oriel.mintlify.site"
+    },
     "license": "MIT",
     "authors": [
         {
