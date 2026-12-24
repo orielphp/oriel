@@ -4,7 +4,7 @@ description: "What Oriel 1.0 promises, which PHP, Laravel, Node and renderer ver
 keywords: ["1.0", "version", "requirements", "upgrade", "upgrading", "breaking changes", "changelog", "versioning policy", "not included"]
 ---
 
-Oriel 1.0 is not released yet, and no version tag exists. This page says what 1.0 promises, what it needs, what it leaves out and where breaking changes are recorded. It carries no release date.
+Oriel 1.0 is not released yet. The current release is 0.1.0, a pre 1.0 release, and the API can still change before 1.0. This page says what 1.0 promises, what it needs, what it leaves out and where breaking changes are recorded. It carries no release date.
 
 ## What 1.0 promises
 
@@ -19,9 +19,9 @@ The PHP package `oriel/oriel` needs:
 - PHP 8.5 or newer.
 - Laravel 12.74 or newer, or Laravel 13.43 or newer.
 - Inertia for Laravel 3.1 or newer (`inertiajs/inertia-laravel`).
-- Node 20.19 or newer, or Node 22.12 or newer, to build the renderer. The renderer builds with Vite 8, which sets that range.
+- Node 20.19 or newer, or Node 22.12 or newer, to build your assets. Vite 8 sets that range.
 
-The renderer package `@orielphp/vue3` needs `vue` 3.5 or newer, `@inertiajs/vue3` 3.7 or newer, `shadcn-vue`, and `tw-animate-css`. The first two are required, and the last two are declared as optional peer dependencies in `package.json`. [Getting started](/introduction/getting-started) installs both packages.
+The renderer package `@orielphp/vue3` needs `vue` 3.5 or newer, `@inertiajs/vue3` 3.7 or newer, `shadcn-vue`, and `tw-animate-css`. The first two are required, and the last two are declared as optional peer dependencies in `package.json`. [Installation](/introduction/installation) installs both packages.
 
 Six widgets load a third party library only when a page uses them. Each library is an optional peer dependency, so your app builds without the ones you leave out. [Installation](/introduction/installation#optional-libraries) lists them.
 

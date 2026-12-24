@@ -11,7 +11,7 @@ This page lists what Oriel needs and installs the `oriel/oriel` Composer package
 To have a coding agent do the setup, you may paste this prompt into it from your application's root:
 
 ```text
-Set up Oriel in this Laravel application. First read https://oriel.mintlify.site/introduction/installation.md and follow its requirements and installation steps in order. Oriel is not on Packagist or npm yet, so ask me where my checkouts of oriel and oriel-vue3 are before you install anything. Then follow https://oriel.mintlify.site/introduction/getting-started.md to wire the renderer and serve the first page, and https://oriel.mintlify.site/introduction/ai.md to install the Oriel agent skills. If this application does not meet a requirement or a step fails, stop and tell me instead of working around it. When you finish, run `composer show oriel/oriel`, `npm ls @orielphp/vue3`, `npm run build` and `php artisan route:list`, and report whether both packages are listed, the build passed and the new page has a route.
+Set up Oriel in this Laravel application. First read https://oriel.mintlify.site/introduction/installation.md and follow its requirements and installation steps in order. Then follow https://oriel.mintlify.site/introduction/getting-started.md to wire the renderer and serve the first page, and https://oriel.mintlify.site/introduction/ai.md to install the Oriel agent skills. If this application does not meet a requirement or a step fails, stop and tell me instead of working around it. When you finish, run `composer show oriel/oriel`, `npm ls @orielphp/vue3`, `npm run build` and `php artisan route:list`, and report whether both packages are listed, the build passed and the new page has a route.
 ```
 
 ## Requirements
@@ -21,7 +21,7 @@ Set up Oriel in this Laravel application. First read https://oriel.mintlify.site
 - `inertiajs/inertia-laravel` 3.1 or newer and `@inertiajs/vue3` 3.7 or newer
 - Vue 3.5 or newer
 - Tailwind CSS 4.1 or newer with the shadcn token set
-- Node 20.19 or newer, or 22.12 or newer, to build your assets (the renderer builds with Vite 8)
+- Node 20.19 or newer, or 22.12 or newer, to build your assets (the range Vite 8 needs)
 
 Oriel draws in the browser. Inertia server side rendering is not supported, because tables and forms load on demand and a server render draws nothing for them.
 
@@ -31,67 +31,24 @@ If your record keys can exceed 2^53, turn on `preserve_big_integers` in `config/
 
 ## Installing the packages
 
-Oriel ships as two packages: `oriel/oriel` for PHP and `@orielphp/vue3` for the browser. Neither is published to Packagist or npm yet, so you install both from local checkouts.
+Oriel ships as two packages: `oriel/oriel` on Packagist for PHP and `@orielphp/vue3` on npm for the browser. The current release is 0.1.0, a pre 1.0 release, and the API can still change before 1.0.
 
 <Steps>
 <Step title="Require the PHP package">
-Add a path repository that points at your checkout of `oriel/oriel` to your app's `composer.json`:
-
-```json composer.json
-{
-    "repositories": [
-        { "type": "path", "url": "../oriel", "options": { "symlink": true } }
-    ]
-}
-```
-
-Then require it:
 
 ```bash
-composer require oriel/oriel:@dev
+composer require oriel/oriel
 ```
 
 `composer show oriel/oriel` now lists the package. Laravel discovers its service provider on its own.
 </Step>
-<Step title="Build and install the renderer">
-Your app consumes the renderer as built output. Build your checkout of `@orielphp/vue3` first:
+<Step title="Install the renderer">
 
 ```bash
-npm install --prefix ../oriel-vue3
-
-npm run build --prefix ../oriel-vue3
+npm install @orielphp/vue3
 ```
 
-Add it to your app's `package.json` as a `file:` dependency:
-
-```json package.json
-{
-    "dependencies": {
-        "@orielphp/vue3": "file:../oriel-vue3"
-    }
-}
-```
-
-Then install it:
-
-```bash
-npm install
-```
-
-`npm ls @orielphp/vue3` now shows the linked package.
-</Step>
-<Step title="Keep one copy of the shared packages">
-Vite follows the link into your checkout and would resolve a second copy of Inertia from there, which disconnects Oriel's forms from your page. Tell Vite to resolve the shared packages from your app:
-
-```js vite.config.js
-export default defineConfig({
-    resolve: {
-        dedupe: ['vue', 'reka-ui', '@inertiajs/vue3', 'vue-sonner'],
-    },
-});
-```
-
-Add the key to the configuration your app already has.
+The renderer needs `vue` and `@inertiajs/vue3`, which a Vue and Inertia application already has. `npm ls @orielphp/vue3` now shows the package.
 </Step>
 <Step title="Import the styles">
 Add one line to your main stylesheet, after Tailwind:
@@ -135,13 +92,11 @@ import 'easymde/dist/easymde.min.css';
 
 Vite may warn during a build that an import "will always be undefined" for a library you left out. The build still succeeds.
 
-While you link a local checkout, your build also finds the libraries installed in that checkout, and `npm install` there installs all of them.
-
 ## Loading components on demand
 
 The renderer loads the table and the form as two separate chunks, each as soon as a page carries one. The form chunk holds every field except six. The rich editor, the date, date time, time and color pickers and the rule builder load as chunks of their own. Charts, the markdown editor, the slider and the image editor load their libraries when one is drawn.
 
-Does the renderer tree shake? It mostly splits rather than removes. The server decides at run time which components a page needs, so your build cannot know which ones to drop, and a browser downloads a heavy component or library only when a page draws it. Your bundler still shakes out code that nothing imports, and a library your build cannot find is left out of it.
+Does the renderer tree shake? It mostly splits rather than removes. The server decides at run time which components a page needs, so your build cannot know which ones to drop, and a browser downloads a heavy component or library only when a page draws it. Your bundler still shakes out code that nothing imports, and a library you never install is left out of it.
 
 You need no configuration. Your bundler splits the renderer where it loads a chunk, and a page that needs a chunk draws once the chunk arrives. After three seconds the page draws placeholders the size of the missing content. A chunk that fails to load shows a short notice, and the next page requests it again.
 
@@ -150,3 +105,29 @@ Once a page has drawn and the browser is idle, the renderer requests the table a
 When the first response carries a table or a form, Oriel also adds `modulepreload` links for that chunk and its imports to the page head. They download beside your entry script. A [page](/pages/overview) built on the `Page` class does this without a change to your root view. Oriel adds nothing on an Inertia visit, under the Vite dev server, or without a build manifest.
 
 If you define your own chunk groups, limit them to the initial chunks with Rolldown's `$initial` tag. Then a group does not pull the on demand chunks into the first download.
+
+## Working from a local clone
+
+You only need this to contribute to the renderer. From your application's root, clone it beside the application, build it and link it:
+
+```bash
+git clone https://github.com/orielphp/vue3 ../vue3
+
+npm install --prefix ../vue3
+
+npm run build --prefix ../vue3
+
+npm install ../vue3
+```
+
+Vite follows the link into the clone and would resolve a second copy of Inertia from there, which disconnects Oriel's forms from your page. Tell Vite to resolve the shared packages from your app:
+
+```js vite.config.js
+export default defineConfig({
+    resolve: {
+        dedupe: ['vue', 'reka-ui', '@inertiajs/vue3', 'vue-sonner'],
+    },
+});
+```
+
+Add the key to the configuration your app already has. While the clone is linked, your build also finds the libraries installed in it, and `npm install` there installs all of the optional ones.

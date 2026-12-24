@@ -116,7 +116,7 @@ Gotchas that must survive: Pre-1.0: PHP API may still shift, pin to a known chec
 
 ### `02-installation.md`
 
-Requirements, installing both packages from local checkouts, the one CSS import, mounting the toaster, BigInt key option.
+Requirements, installing both packages from Packagist and npm, the one CSS import, mounting the toaster, BigInt key option.
 
 | Section | Verdict | Grounds |
 |---|---|---|

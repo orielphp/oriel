@@ -2,7 +2,17 @@
 
 Oriel is a server driven user interface framework for Laravel. You describe a page's interface in PHP, and Oriel sends that description to the browser as data, where a Vue renderer turns it into a live interface. The layout, the fields, and the actions all live on the server, so you change what the user sees by changing your PHP.
 
-This package, `oriel/oriel`, owns the wire protocol and the schema builders. The Vue renderer that draws them ships separately as [`@orielphp/vue3`](../oriel-vue3).
+This package, `oriel/oriel`, owns the wire protocol and the schema builders. The Vue renderer that draws them ships separately as [`@orielphp/vue3`](https://github.com/orielphp/vue3).
+
+## Installation
+
+```bash
+composer require oriel/oriel
+
+npm install @orielphp/vue3
+```
+
+The [installation page](https://oriel.mintlify.site/introduction/installation) lists the requirements and the remaining setup.
 
 ## Quick preview
 
