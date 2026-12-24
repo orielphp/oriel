@@ -23,18 +23,7 @@ The PHP package `oriel/oriel` needs:
 
 The renderer package `@orielphp/vue3` needs `vue` 3.5 or newer, `@inertiajs/vue3` 3.7 or newer, `shadcn-vue`, and `tw-animate-css`. The first two are required, and the last two are declared as optional peer dependencies in `package.json`. [Getting started](/introduction/getting-started) installs both packages.
 
-Six widgets load a third party library only when a page uses them. Install a library when you use its widget:
-
-| Widget | Package |
-| --- | --- |
-| Markdown editor | `easymde` |
-| Rich editor | the `@tiptap` packages |
-| Charts and sparklines | `chart.js` |
-| Currency field | `vue-currency-input` |
-| Slider | `nouislider` |
-| Image editor | `cropperjs` |
-
-Each package is an optional peer dependency. An application that draws none of these widgets installs none of the packages.
+Six widgets load a third party library only when a page uses them. Each library is an optional peer dependency, so your app builds without the ones you leave out. [Installation](/introduction/installation#optional-libraries) lists them.
 
 ## What 1.0 does not include
 

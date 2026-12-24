@@ -57,6 +57,8 @@ composer require oriel/oriel:@dev
 Your app consumes the renderer as built output. Build your checkout of `@orielphp/vue3` first:
 
 ```bash
+npm install --prefix ../oriel-vue3
+
 npm run build --prefix ../oriel-vue3
 ```
 
@@ -70,13 +72,26 @@ Add it to your app's `package.json` as a `file:` dependency:
 }
 ```
 
-Then install it with the libraries its components are built on:
+Then install it:
 
 ```bash
-npm install @tiptap/core @tiptap/extension-details @tiptap/extension-highlight @tiptap/extension-image @tiptap/extension-subscript @tiptap/extension-superscript @tiptap/extension-table @tiptap/extension-text-align @tiptap/extensions @tiptap/pm @tiptap/starter-kit @tiptap/suggestion chart.js cropperjs easymde nouislider shadcn-vue tw-animate-css vue-currency-input
+npm install
 ```
 
 `npm ls @orielphp/vue3` now shows the linked package.
+</Step>
+<Step title="Keep one copy of the shared packages">
+Vite follows the link into your checkout and would resolve a second copy of Inertia from there, which disconnects Oriel's forms from your page. Tell Vite to resolve the shared packages from your app:
+
+```js vite.config.js
+export default defineConfig({
+    resolve: {
+        dedupe: ['vue', 'reka-ui', '@inertiajs/vue3', 'vue-sonner'],
+    },
+});
+```
+
+Add the key to the configuration your app already has.
 </Step>
 <Step title="Import the styles">
 Add one line to your main stylesheet, after Tailwind:
@@ -89,13 +104,44 @@ Add one line to your main stylesheet, after Tailwind:
 
 The import registers the class names, variants and colors the components use.
 
-Your app must define the shadcn base tokens and its own `dark` variant. A [markdown editor](/forms/markdown-editor) field also needs EasyMDE's stylesheet.
+Your app must define the shadcn base tokens and its own `dark` variant. If it has no shadcn base, run `npm install shadcn-vue tw-animate-css` and add `@import '@orielphp/vue3/tokens.css';` before the `oriel.css` line.
 </Step>
 </Steps>
+
+## Optional libraries
+
+Six widgets draw with a third party library. Your app builds without any of them, so you may install only the ones whose widgets you use:
+
+| Widget | Install | Without the library |
+| --- | --- | --- |
+| [Markdown editor](/forms/markdown-editor) | `easymde` | A toolbar over an empty, plain text area that ignores what you type. The stored value does not change. |
+| [Rich editor](/forms/rich-editor) | The `@tiptap` packages below | The notice "Part of this page could not be displayed." in place of the editor. |
+| Charts and stat sparklines | `chart.js` | A chart shows an empty plot area above its data table, opened. A chart with its data table turned off shows no numbers. A stat shows no sparkline. |
+| Currency field | `vue-currency-input` | A plain text input with no currency formatting. |
+| Slider | `nouislider` | An empty slider with no handle, so the value cannot change. |
+| Image editor | `cropperjs` | The editor closes and the field says "That image could not be opened for editing." A file waiting for an automatic crop is not uploaded, and nothing says so. |
+
+The rich editor needs all of these:
+
+```bash
+npm install @tiptap/core @tiptap/pm @tiptap/starter-kit @tiptap/suggestion @tiptap/extensions @tiptap/extension-details @tiptap/extension-highlight @tiptap/extension-image @tiptap/extension-subscript @tiptap/extension-superscript @tiptap/extension-table @tiptap/extension-text-align
+```
+
+The markdown editor also needs EasyMDE's stylesheet, which you import from your script entry:
+
+```js
+import 'easymde/dist/easymde.min.css';
+```
+
+Vite may warn during a build that an import "will always be undefined" for a library you left out. The build still succeeds.
+
+While you link a local checkout, your build also finds the libraries installed in that checkout, and `npm install` there installs all of them.
 
 ## Loading components on demand
 
 The renderer loads the table and the form as two separate chunks, each as soon as a page carries one. The form chunk holds every field except six. The rich editor, the date, date time, time and color pickers and the rule builder load as chunks of their own. Charts, the markdown editor, the slider and the image editor load their libraries when one is drawn.
+
+Does the renderer tree shake? It mostly splits rather than removes. The server decides at run time which components a page needs, so your build cannot know which ones to drop, and a browser downloads a heavy component or library only when a page draws it. Your bundler still shakes out code that nothing imports, and a library your build cannot find is left out of it.
 
 You need no configuration. Your bundler splits the renderer where it loads a chunk, and a page that needs a chunk draws once the chunk arrives. After three seconds the page draws placeholders the size of the missing content. A chunk that fails to load shows a short notice, and the next page requests it again.
 
