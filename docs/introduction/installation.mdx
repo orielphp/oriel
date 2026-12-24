@@ -20,7 +20,7 @@ Set up Oriel in this Laravel application. First read https://oriel.mintlify.site
 - Laravel 12.74 or newer in the 12 line, or 13.43 or newer in the 13 line
 - `inertiajs/inertia-laravel` 3.1 or newer and `@inertiajs/vue3` 3.7 or newer
 - Vue 3.5 or newer
-- Tailwind CSS 4 with the shadcn token set
+- Tailwind CSS 4.1 or newer with the shadcn token set
 - Node 20.19 or newer, or 22.12 or newer, to build your assets (the renderer builds with Vite 8)
 
 Oriel draws in the browser. Inertia server side rendering is not supported, because tables and forms load on demand and a server render draws nothing for them.
@@ -114,12 +114,12 @@ Six widgets draw with a third party library. Your app builds without any of them
 
 | Widget | Install | Without the library |
 | --- | --- | --- |
-| [Markdown editor](/forms/markdown-editor) | `easymde` | A toolbar over an empty, plain text area that ignores what you type. The stored value does not change. |
+| [Markdown editor](/forms/markdown-editor) | `easymde` | A plain text area that shows the stored value and saves what you type, with no toolbar. |
 | [Rich editor](/forms/rich-editor) | The `@tiptap` packages below | The notice "Part of this page could not be displayed." in place of the editor. |
 | Charts and stat sparklines | `chart.js` | A chart shows an empty plot area above its data table, opened. A chart with its data table turned off shows no numbers. A stat shows no sparkline. |
 | Currency field | `vue-currency-input` | A plain text input with no currency formatting. |
-| Slider | `nouislider` | An empty slider with no handle, so the value cannot change. |
-| Image editor | `cropperjs` | The editor closes and the field says "That image could not be opened for editing." A file waiting for an automatic crop is not uploaded, and nothing says so. |
+| Slider | `nouislider` | The slider cannot be moved. It draws with no handle. |
+| Image editor | `cropperjs` | The editor closes and the field says "That image could not be opened for editing." A file waiting for an automatic crop is refused with the same message. |
 
 The rich editor needs all of these:
 
