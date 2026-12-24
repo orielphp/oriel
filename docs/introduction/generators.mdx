@@ -1,0 +1,132 @@
+---
+title: "Generators"
+sidebarTitle: "Artisan generators"
+description: "Scaffold a resource, page, relation manager, cluster, exporter or importer with the make:oriel Artisan commands, and write fields and columns from a database table."
+keywords: ["make command", "artisan", "scaffold", "make:oriel-resource", "stubs", "CLI"]
+---
+
+The `make:oriel-*` Artisan commands write the classes Oriel needs, in the places the documentation uses. You reach for one when you start a new resource, page, relation manager, cluster, exporter or importer. Each command prints the step it cannot do for you, such as registering a route.
+
+```bash
+php artisan make:oriel-resource Post --generate
+```
+
+A command asks for a missing name. It refuses to overwrite a file that exists unless you pass `--force` (`-F`). The names and flags follow Filament's `make:filament-*` commands.
+
+## Generating from a database table
+
+If you would like a form and a table written for you, pass `--generate` (`-G`). The command reads the model's table and changes nothing in the database. The model and its table must exist.
+
+The column's type and the model's casts pick each field and column:
+
+| Column | Form field | Table column |
+| --- | --- | --- |
+| String | `TextInput`, with `email()`, `tel()` or `url()` chosen by name | `TextColumn`, searchable |
+| Integer or decimal | `TextInput` with `integer()` or `numeric()` | `TextColumn`, numeric |
+| Text | `Textarea` | none |
+| Boolean | `Toggle` | `IconColumn` |
+| Date, datetime, time | `DatePicker`, `DateTimePicker`, `TimePicker` | `TextColumn` |
+| Enum cast, or an `enum` column type | `Select` | `TextColumn` badge |
+| `*_id` with a `BelongsTo` method | `Select` with `relationship()` | the related `name` or `title` |
+
+The primary key, the timestamps, `deleted_at`, hidden attributes and `*_token` columns get no field. The timestamps and `deleted_at` get table columns that start hidden. A password column gets a field on the create page alone. A column cast to an array gets no field or table column.
+
+A column that cannot be null gets `required()`. Read the result before you ship it. A generator cannot know your validation rules, and an image column gets a `TextInput` because a [file upload](/forms/file-upload) needs a route of yours.
+
+## Resources
+
+`make:oriel-resource {model}` writes the [resource](/resources/overview), its list, create and edit pages, and the two form requests its writes validate with:
+
+```bash
+php artisan make:oriel-resource Post --generate --view
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--generate`, `-G` | Writes the form and table from the database table. |
+| `--view` | Adds a view page. With `--simple`, a view action that opens a modal. |
+| `--simple`, `-S` | Writes one `ManagePosts` page that edits in modals, with no form requests. |
+| `--soft-deletes` | Adds the trashed filter and the restore and force delete actions. A model that uses `SoftDeletes` gets them without the flag. |
+| `--cluster=Settings`, `-C` | Puts the resource in a [cluster](/pages/clusters). |
+| `--record-title-attribute=title` | Sets `$recordTitleAttribute`. |
+| `--model-namespace=App\\Domain` | Looks for the model there instead of `App\Models`. |
+| `--force`, `-F` | Overwrites the resource and pages. |
+
+The command writes `app/Resources/PostResource.php`, `ListPosts`, `CreatePost` and `EditPost` in `app/Resources/Pages`, and `StorePostRequest` and `UpdatePostRequest` in `app/Http/Requests`. A form request that already exists is kept, even with `--force`. A name such as `Blog/Post` nests each file under `Blog`.
+
+The requests authorize every user, because the resource asks the model's [policy](/resources/authorization-and-tenancy) before it writes. A model with no policy allows every request. Register the routes yourself:
+
+```php routes/web.php
+use App\Resources\PostResource;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth'])->group(function () {
+    PostResource::routes();
+});
+```
+
+## Pages
+
+`make:oriel-page {name}` writes a [page](/pages/overview) to `app/Pages`, with an empty `content()`:
+
+```bash
+php artisan make:oriel-page Settings
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--cluster=Admin`, `-C` | Puts the page in a cluster. |
+| `--force`, `-F` | Overwrites the file. |
+
+The command prints the `Page::route()` line to add to your routes file.
+
+## Relation managers
+
+`make:oriel-relation-manager {resource} {relationship} {recordTitleAttribute}` writes a [relation manager](/resources/relation-managers) to `app/Resources/RelationManagers`, with its two form requests:
+
+```bash
+php artisan make:oriel-relation-manager PostResource comments title --generate
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--generate`, `-G` | Writes the form and table from the related model's table. |
+| `--view` | Adds a view action. |
+| `--attach` | Adds attach and detach actions. For `BelongsToMany` and `MorphToMany`. |
+| `--associate` | Adds associate and dissociate actions. For `HasMany` and `MorphMany`. |
+| `--soft-deletes` | Adds the trashed filter and the restore and force delete actions. The related model must use `SoftDeletes`. |
+| `--force`, `-F` | Overwrites the relation manager. |
+
+Without `--generate`, the form and table hold the title attribute alone. The requests are named after both models, such as `StorePostCommentRequest`. The command prints the `routes()` line and the `getTable()` call that places the table on your edit page.
+
+## Clusters
+
+`make:oriel-cluster {name}` writes a [cluster](/pages/clusters) to `app/Clusters`:
+
+```bash
+php artisan make:oriel-cluster Settings
+```
+
+A cluster has no route. You name it on its members with `$cluster`. `--force` overwrites the file.
+
+## Exporters and importers
+
+`make:oriel-exporter {model}` writes an [exporter](/advanced/exports) to `app/Exports`, and `make:oriel-importer {model}` writes an [importer](/advanced/imports) to `app/Imports`:
+
+```bash
+php artisan make:oriel-exporter Post --generate
+```
+
+```bash
+php artisan make:oriel-importer Post --generate
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--generate`, `-G` | Writes one column for each database column the class can use. |
+| `--model-namespace=App\\Domain` | Looks for the model there instead of `App\Models`. |
+| `--force`, `-F` | Overwrites the file. |
+
+An exporter leaves out hidden attributes, passwords and tokens. An importer leaves out the primary key and timestamps, and its `resolveRecord()` creates a new record for every row. Change it if a file should update records that exist.
+
+Without `--generate`, `getColumns()` returns an empty array for you to fill. Both features are queued and need Oriel's migrations, as [exporting](/advanced/exports) describes.

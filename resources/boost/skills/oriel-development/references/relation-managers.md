@@ -2,6 +2,8 @@
 
 `Oriel\Oriel\Resources\RelationManagers\RelationManager` manages one relationship. `table()` and `form()` are instance methods.
 
+Start with `php artisan make:oriel-relation-manager ProjectResource tasks title --generate`. It writes the manager and its form requests.
+
 ```php
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Columns\TextColumn;

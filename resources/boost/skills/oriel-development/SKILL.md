@@ -12,7 +12,7 @@ Read the application's existing pages and resources first and follow them. A met
 ## Where Oriel differs from Filament
 
 - **Routes are yours.** There is no `Panel`. Register a resource with `ProjectResource::routes()` and a page with `Page::route()` in the routes file, inside your own middleware group.
-- **Files are written by hand.** There is no `make:` generator. A resource is a class with `$model`, `form()` and `table()`.
+- **Generate files first.** Run `php artisan make:oriel-resource`, `make:oriel-page`, `make:oriel-relation-manager`, `make:oriel-cluster`, `make:oriel-exporter` or `make:oriel-importer`, then edit what it wrote. Pass `--generate` to write fields and columns from the model's table, and `--help` to see the flags. Do the step each command prints. See https://oriel.mintlify.site/introduction/generators.
 - **Namespaces** start at `Oriel\Oriel`. Fields are in `Schema\Components\Fields`, layout, `Form`, `Table` and actions in `Schema\Components`, columns in `Schema\Columns`, filters in `Schema\Filters`, entries in `Schema\Entries`, `Get` and `Set` in `Schema\Components\Utilities`.
 - **Closures run on the server**, during one request. There is no component to hold state and no `$livewire`. Take `$record`, `$get`, `$state`, `$data`, `$arguments` or `$page` by name.
 - **Writes are ordinary requests.** A form posts to a route. A resource validates with the `FormRequest` classes in `$storeRequest` and `$updateRequest`, and a form request extending `SchemaFormRequest` derives its rules from the form.

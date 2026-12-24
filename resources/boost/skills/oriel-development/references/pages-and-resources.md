@@ -2,6 +2,8 @@
 
 ## Pages
 
+Start with `php artisan make:oriel-page Report`.
+
 A page is an invokable class extending `Oriel\Oriel\Page` whose `content()` returns components.
 
 ```php
@@ -29,6 +31,8 @@ Register it with `Page::route()`, which also binds the endpoints a reactive form
 The app renders the `OrielPage` Inertia component, so a new project needs that page, the modal host and the toaster mounted once. See https://oriel.mintlify.site/introduction/getting-started.
 
 ## Resources
+
+Start with `php artisan make:oriel-resource Project --generate`. Add `--view`, `--simple` or `--soft-deletes` as needed. It writes the resource, its pages and its form requests.
 
 A resource extends `Oriel\Oriel\Resources\Resource`. `form()`, `table()` and `infolist()` are static and receive the builder to configure.
 

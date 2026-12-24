@@ -7,6 +7,6 @@ The application shares the navigation from `HandleInertiaRequests::share()` by s
 - `getNavigationItems()` on a page or resource returns `NavigationItem` objects. `Oriel::navigationItems()` adds items no class owns, and `Oriel::navigationGroups()` declares and orders groups.
 - The classes are `Oriel\Oriel\Oriel`, `Oriel\Oriel\Navigation\NavigationItem` and `Oriel\Oriel\Navigation\NavigationGroup`.
 
-A cluster gathers pages and resources behind one item: extend `Oriel\Oriel\Clusters\Cluster` and set `$cluster` on each member.
+A cluster gathers pages and resources behind one item: extend `Oriel\Oriel\Clusters\Cluster` and set `$cluster` on each member. `php artisan make:oriel-cluster Settings` writes one.
 
 Docs: https://oriel.mintlify.site/pages/navigation and https://oriel.mintlify.site/pages/clusters
