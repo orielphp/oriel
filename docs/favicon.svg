@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#18181B"/><path d="M9 25V13a7 7 0 0 1 14 0v12z" fill="none" stroke="#FAFAFA" stroke-width="2.5"/><path d="M16 9v16M9 17h14" stroke="#FAFAFA" stroke-width="2"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" class="bv bv-mark " viewBox="-70 -72 140 148" ><style>.bv,.art{display:block;overflow:visible}
+.b,.d,.a,.c,.t,.wd,.ct{stroke-linejoin:round;stroke-linecap:round}
+.b{fill:#a5683d;stroke:#2e1b12;stroke-width:5}.d{fill:#6b3f25;stroke:#2e1b12;stroke-width:5}
+.a,.fb{fill:#dcae7c}.fb{fill:#a5683d}.fd{fill:#6b3f25}.c{fill:#fdf1df}.k{fill:#2e1b12}.w{fill:#fff}
+.t{fill:#fff;stroke:#2e1b12;stroke-width:4}.wd{fill:#dcae7c;stroke:#2e1b12;stroke-width:5}.ct{fill:#fdf1df;stroke:#2e1b12;stroke-width:4}
+.l,.ts,.h,.g,.lo,.lb,.ld,.ho{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.l{stroke:#2e1b12;stroke-width:4}.ts{stroke:#2e1b12;stroke-width:3}.h{stroke:#a5683d;stroke-width:4}.g{stroke:#dcae7c;stroke-width:3}
+.lo{stroke:#2e1b12}.lb{stroke:#a5683d}.ld{stroke:#6b3f25}.ho{stroke:#2e1b12;stroke-width:6}
+.wa{fill:#9bd6f5}.over .wa{opacity:.72}.wl,.wc{fill:none;stroke:#3c9bd3;stroke-width:5;stroke-linecap:round}.wc{opacity:.16}
+.gr{fill:none;stroke:#2e1b12;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.thin{stroke-width:4}.cu{fill:#fdf1df;stroke:#2e1b12;stroke-width:5;stroke-linejoin:round}
+.wo{fill:#85522f;stroke:#2e1b12;stroke-linejoin:round}.hi{fill:none;stroke:#a5683d;stroke-width:6;stroke-linecap:round}.gn{fill:none;stroke:#2e1b12;stroke-width:2.5;stroke-linecap:round}.rg{fill:none;stroke:#dcae7c;stroke-width:3.5;stroke-linecap:round}
+.lf{fill:oklch(72.3% .219 149.579);stroke:#2e1b12;stroke-width:4;stroke-linejoin:round}.l2{fill:oklch(62.7% .194 149.214)}.lv{fill:none;stroke:#2e1b12;stroke-width:2.5;stroke-linecap:round}
+</style><circle class="b" cx="-46" cy="-40" r="16"/><circle class="b" cx="46" cy="-40" r="16"/><path class="b" d="M-66 12C-66-36-40-62 0-62S66-36 66 12C66 50 40 70 0 70S-66 50-66 12Z"/><circle class="k" cx="-29" cy="-18" r="10"/><circle class="k" cx="29" cy="-18" r="10"/><circle class="w" cx="-26" cy="-22" r="3.500"/><circle class="w" cx="32" cy="-22" r="3.500"/><path class="t" d="M-17 28H17V56a6 6 0 0 1-6 6H-11a6 6 0 0 1-6-6Z"/><path class="ts" d="M0 38V60"/><path class="c" d="M-43 20a22 22 0 0 1 43-7a22 22 0 0 1 43 7c0 15-10 24-22 24-10 0-17-5-21-12-4 7-11 12-21 12-12 0-22-9-22-24Z"/><path class="k" d="M-19 5C-19-4-9-7 0-7S19-4 19 5C19 15 6 22 0 22S-19 15-19 5Z"/></svg>
