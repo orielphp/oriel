@@ -247,6 +247,22 @@ it('splits a multi-word term into its own AND group per word, ORing across targe
     expect(swNames($literal, ['search' => 'lovelace example']))->toBe([]);
 });
 
+it('matches a double-quoted phrase as one word, in the global term and a column search alike', function (string $term, array $names) {
+    $table = fn (): Table => swTable()->columns([TextColumn::make('name')->searchable(isIndividual: true)]);
+
+    expect(swNames($table(), ['search' => $term]))->toBe($names)
+        ->and(swNames($table(), ['column_search' => ['name' => $term]]))->toBe($names);
+})->with([
+    'a phrase' => ['"Ada Lovelace"', ['Ada Lovelace']],
+    'a phrase in another order' => ['"Lovelace Ada"', []],
+    'the same words unquoted' => ['Lovelace Ada', ['Ada Lovelace']],
+    'a quoted word beside a bare one' => ['"ada" lovelace', ['Ada Lovelace']],
+    'a phrase with extra whitespace' => ['"Ada   Lovelace"', ['Ada Lovelace']],
+    'a quote never closed' => ['"Ada Love', ['Ada Lovelace']],
+    'a quote inside a word' => ['Ada"', []],
+    'empty quotes' => ['""', []],
+]);
+
 it('ORs a column across its own declared array of search targets', function () {
     $table = swTable()->columns([
         TextColumn::make('name')->searchable(['first_name', 'last_name']),

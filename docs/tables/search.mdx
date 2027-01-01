@@ -255,7 +255,9 @@ Table::make('members')
     ->query(User::query())
 ```
 
-A term of more than 50 words returns a 413 response. Quoted phrases are not supported. A quote mark is searched as an ordinary character.
+Double quotes keep several words together. So `"ada lovelace"` matches only a value that contains that exact text, while `"ada" lovelace` is two words. A quote mark inside a word is an ordinary character. With `splitSearchTerms(false)` the whole term, quotes included, is searched as typed.
+
+A term of more than 50 words returns a 413 response. A quoted phrase counts as one word.
 
 ## Method reference
 
