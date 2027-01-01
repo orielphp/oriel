@@ -14,9 +14,12 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Columns\CheckboxColumn;
 use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
+use Oriel\Oriel\Schema\Columns\TextInputColumn;
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Support\WriteResponse;
 
 /**
@@ -85,8 +88,9 @@ trait HasEditableColumns
 
     /**
      * Validates an inline edit and returns the value to persist; a ValidationException gives the
-     * standard 422. Three security refusals precede the rules: an undeclared, non-editable or
-     * disabled column (or this row's disabled cell), and a select value outside the options. The
+     * standard 422. Four refusals precede the rules: an undeclared, non-editable or disabled
+     * column (or this row's disabled cell), a select value outside the options, a checkbox or
+     * toggle value that is blank or a list, and a text value that is a list. The
      * record is required, since a per-row whitelist or disabled() is re-derived against it; null
      * is allowed only when every editable column's options are table-wide, and a per-row column
      * reached with null throws (a wiring bug).
@@ -121,6 +125,18 @@ trait HasEditableColumns
             $value = $accepted['value'];
         }
 
+        // A control never sends these, so they are refused whatever the author's rules say: a blank
+        // would be written as false, and a list would reach the model.
+        $isMalformed = match (true) {
+            $column instanceof CheckboxColumn, $column instanceof ToggleColumn => blank($value) || ! is_scalar($value),
+            $column instanceof TextInputColumn => $value !== null && ! is_scalar($value),
+            default => false,
+        };
+
+        if ($isMalformed) {
+            throw self::malformedEdit($columnName, $column);
+        }
+
         /** @var array<int|string, mixed> $rules */
         $rules = $column->getRules();
         /** @var array<string, string> $messages */
@@ -141,6 +157,13 @@ trait HasEditableColumns
         $column->callBeforeStateUpdated($value, $record);
 
         return $value;
+    }
+
+    private static function malformedEdit(string $field, ?Editable $column = null): ValidationException
+    {
+        return ValidationException::withMessages([
+            $field => [__('oriel::tables.edit_value_malformed', ['attribute' => $column?->getValidationAttribute() ?? $field])],
+        ]);
     }
 
     /**
@@ -190,9 +213,15 @@ trait HasEditableColumns
      */
     public function respondToEdit(Request $request, mixed $record, ?Closure $write = null, array $with = []): JsonResponse
     {
-        $columnName = $request->string('column')->toString();
+        $posted = $request->input('column');
+        $columnName = is_scalar($posted) ? (string) $posted : '';
 
         try {
+            // A null is a cleared cell; a missing value is not an edit.
+            if (! $request->has('value')) {
+                throw self::malformedEdit('value');
+            }
+
             $value = $this->validateEdit($columnName, $request->input('value'), $record);
 
             if ($write !== null) {

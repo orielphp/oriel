@@ -14,6 +14,7 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Columns\TextInputColumn;
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 /*
@@ -245,4 +246,47 @@ it('answers a reorder a policy refuses with its own status and the toast', funct
 
 it('does not disguise a reorder crash as a validation failure or a refusal', function (): void {
     $this->postJson('/wr/reorder-crash', ['keys' => ['3', '1', '2']])->assertStatus(500);
+});
+
+it('refuses a malformed edit with a 422 and writes nothing', function (array $body, string $field): void {
+    Route::post('/wr/edit-boolean/{id}', fn (Request $request, string $id) => Table::make('rows')
+        ->query(WriteRow::query())
+        ->columns([
+            TextInputColumn::make('title')->updateStateUsing('/rows/{key}'),
+            SelectColumn::make('status')->updateStateUsing('/rows/{key}')->options(['todo' => 'To do', 'done' => 'Done']),
+            ToggleColumn::make('position')->updateStateUsing('/rows/{key}'),
+        ])
+        ->respondToEdit($request, WriteRow::findOrFail($id)));
+
+    $before = WriteRow::findOrFail(1)->getAttributes();
+
+    $this->postJson('/wr/edit-boolean/1', $body)->assertStatus(422)->assertJsonValidationErrorFor($field);
+
+    expect(WriteRow::findOrFail(1)->getAttributes())->toBe($before);
+
+    // The positive control: a false is a value.
+    $this->postJson('/wr/edit-boolean/1', ['column' => 'position', 'value' => false])->assertOk()->assertJsonPath('cell.value', false);
+    expect(WriteRow::findOrFail(1)->position)->toBe(0);
+})->with([
+    'a null boolean' => [['column' => 'position', 'value' => null], 'position'],
+    'an empty boolean' => [['column' => 'position', 'value' => ''], 'position'],
+    'a list for a boolean' => [['column' => 'position', 'value' => [true]], 'position'],
+    'a missing value' => [['column' => 'position'], 'value'],
+    'a missing text value' => [['column' => 'title'], 'value'],
+    'a list for a text input' => [['column' => 'title', 'value' => ['x']], 'title'],
+    'a list for a select' => [['column' => 'status', 'value' => ['done']], 'status'],
+    'a list of columns' => [['column' => ['position'], 'value' => true], 'column'],
+    'no column' => [['value' => true], 'column'],
+]);
+
+it('still clears a text cell whose null is the value', function (): void {
+    Schema::table('write_rows', fn (Blueprint $table) => $table->string('note')->nullable()->default('kept'));
+    Route::post('/wr/edit-note/{id}', fn (Request $request, string $id) => Table::make('rows')
+        ->query(WriteRow::query())
+        ->columns([TextInputColumn::make('note')->updateStateUsing('/rows/{key}')])
+        ->respondToEdit($request, WriteRow::findOrFail($id)));
+
+    $this->postJson('/wr/edit-note/1', ['column' => 'note', 'value' => null])->assertOk();
+
+    expect(WriteRow::findOrFail(1)->getAttribute('note'))->toBeNull();
 });

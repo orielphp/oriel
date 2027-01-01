@@ -480,7 +480,8 @@ A refused cell goes back to its settled value, so a refusal of the second of two
 1. A column the table never declared.
 2. A declared column that is not editable, or is disabled for the whole column or for this row.
 3. For a select column, a value outside the options declared for that row.
-4. A value the column's rules reject.
+4. For a toggle or a checkbox, a blank value or a list. For a text input, a list.
+5. A value the column's rules reject.
 
 The first two refusals look identical to the caller, because both mean the column may not be written. Pass `null` for the record only when every editable select in the table has table-wide options or takes them from a relationship. A `disableOptionWhen()` closure makes a column per-row too, and so does a `disabled()` closure that asks for `$record`. A per-row column reached with `null` throws, because falling back to a wider list would let a row accept another row's values.
 
@@ -504,7 +505,9 @@ TextInputColumn::make('code')
     ->validationAttribute('project code')
 ```
 
-A column with no rules accepts an empty value. A column whose rules do not include `required` also gets `nullable`, so an unconstrained column never rejects a cleared cell.
+A text input or select with no rules accepts an empty value. A column whose rules do not include `required` also gets `nullable`, so an unconstrained column never rejects a cleared cell. A toggle or a checkbox always needs a value, because a blank one would be saved as off.
+
+`respondToEdit()` also refuses a request with no `value` at all, with a `422` keyed by `value`. A `null` is a value, and clears a text input.
 
 ### Running code around the write
 
