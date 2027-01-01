@@ -49,7 +49,7 @@ Table::make('notifications')
 
 ## Understanding layout mode
 
-Declaring a layout column anywhere in `columns()` puts the whole table in layout mode. The table draws no header row, no column manager and no summaries. `toggleable()`, `fixed()`, `reorderableColumns()` and `summarize()` throw. Everything outside the table body stays. That means the toolbar, search, filters and their chips, the selection banner, bulk actions, row actions, pagination and the empty state.
+Declaring a layout column anywhere in `columns()` puts the whole table in layout mode. The table draws no header row, no column manager and no summaries. `toggleable()`, `fixed()`, `rowHeader()`, `sticky()`, `reorderableColumns()` and `summarize()` throw. Everything outside the table body stays. That means the toolbar, search, filters and their chips, the selection banner, bulk actions, row actions, pagination and the empty state.
 
 ## Placing columns side by side
 
@@ -217,7 +217,7 @@ If the table sets `recordUrl()`, the link does not wrap the whole block. It goes
 
 Each of these throws an `InvalidArgumentException` and is never dropped silently. Most throw when you call `columns()`. `striped()`, `groups()`, `stackedOnMobile()` and `reorderableColumns()` throw when the table serializes.
 
-- A summarizer, a footer, `toggleable()` or `fixed()` on any column, or `reorderableColumns()` on the table.
+- A summarizer, a footer, `toggleable()`, `fixed()`, `rowHeader()` or `sticky()` on any column, or `reorderableColumns()` on the table.
 - `striped()` and `groups()` on the table, and a column group beside layout columns.
 - `stackedOnMobile()`, since a layout table is already a list of blocks.
 - A second collapsible container.

@@ -1857,6 +1857,7 @@ function fixtureBuilders(): array
         // share a serialization site, and their key order beside the display keys is what is
         // pinned.
         'nodes/table-column-chrome.json' => fn (): Component => columnChromeMembersTable(),
+        'nodes/table-row-header.json' => fn (): Component => rowHeaderMembersTable(),
         // The table-level chrome: the search object gaining two keys and the empty state gaining
         // an icon and real Action nodes, shapes no other fixture carries.
         'nodes/table-search-chrome.json' => fn (): Component => searchChromeMembersTable(),
@@ -3159,6 +3160,20 @@ function columnChromeMembersTable(): Table
         ->records([
             ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'Owner', 'profile' => 'ada'],
             ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'Admin', 'profile' => 'grace'],
+        ]);
+}
+
+/** The column that names its row, kept in view while the rest scroll sideways. */
+function rowHeaderMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name')->rowHeader()->sticky(),
+            TextColumn::make('role')->label('Role'),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'Owner'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'Admin'],
         ]);
 }
 
