@@ -155,3 +155,6 @@ The renderer says which request is a first fetch with `X-Oriel-Mount`, sent by I
 
 A prefetch (`Purpose: prefetch`) is not a visit and is skipped whole. An explicit value that resolves to what an empty request resolves to is not stored.
 
+## Amendment (2027-01-01): v5 remembers the page size by default
+
+The amendment of 2026-12-21 says every flag is off by default without saying that v5 differs. `persistsRecordsPerPageInSession` is `true` in v5 (`packages/tables/src/Table/Concerns/CanPaginateRecords.php`, read on the 5.x branch at v5.12.7). Oriel keeps it off, because restoring costs a redirect on a bare arrival, and an author asks for it with `persistRecordsPerPageInSession()`. The parity row and the page for Filament users now say so.
