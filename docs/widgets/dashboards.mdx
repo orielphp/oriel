@@ -188,7 +188,7 @@ class ShopDashboardPage extends Page
 }
 ```
 
-The form has no button. Each change visits the page again with the filters in the URL as `filters[startDate]`, keeping the rest of the query. Every widget is built for the filters, the reader's place on the page is kept, and the link can be shared.
+The form has no button. Each change visits the page again with the filters in the URL as `filters[startDate]`, keeping the rest of the query. Every widget is built for the filters, the reader's place on the page is kept, and the link can be shared. An empty field is left out of the URL, so read a filter with `?? null`. A half typed date waits until its year is complete.
 
 The page also keeps the filters in the session and reads them back on a visit whose URL carries none. To keep them out of the session, override `persistsFiltersInSession()` to return `false`. Values arrive as the query string carried them, except `true`, `false` and `null`, which come back typed. They are the reader's input, so treat them as you would any query parameter.
 
