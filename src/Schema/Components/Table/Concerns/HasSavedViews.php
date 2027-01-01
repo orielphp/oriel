@@ -264,6 +264,11 @@ trait HasSavedViews
 
         foreach ($this->filters as $filter) {
             if (! array_key_exists($filter->name(), $applied)) {
+                // A defaulted filter is only absent when the reader cleared it.
+                if ($filter->defaultValue() !== null) {
+                    $captured[$filter->name()] = '';
+                }
+
                 continue;
             }
 

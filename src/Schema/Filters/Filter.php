@@ -58,6 +58,10 @@ final class Filter extends BaseFilter
     #[\Override]
     public function defaultValue(): mixed
     {
+        if ($this->hasSchema()) {
+            return $this->schemaDefaultState($this->schemaNodes());
+        }
+
         return $this->default === true ? true : null;
     }
 
@@ -155,7 +159,12 @@ final class Filter extends BaseFilter
         // A schema replaces the built-in control, so the type stays `base` and the client branches
         // on the schema's presence.
         if ($this->hasSchema()) {
-            $wire['schema'] = $this->schemaNodes();
+            $nodes = $this->schemaNodes();
+            $wire['schema'] = $nodes;
+
+            if ($this->schemaDefaultState($nodes) !== null) {
+                $wire['hasDefault'] = true;
+            }
         }
 
         return $this->withSharedWire($wire);
