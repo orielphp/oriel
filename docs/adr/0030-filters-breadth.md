@@ -132,3 +132,7 @@ D4 gave a `multiple()` filter one chip per chosen value, with per-value removal,
 ## Amended by ADR-0147 (2026-10-20)
 
 The filter base gains the component members v5's base filter has. ADR-0147 D36 makes every filter configurable (`configureUsing()`), adds `hidden()`/`visible()` (a hidden filter leaves the wire, the URL whitelist, the query, saved views and the chips) and `columnSpan()`/`columnSpanFull()` in the shared grid vocabulary, sent only when it differs from the type's default. A custom filter that called the protected `withDefaultMarker()` calls `withSharedWire()`.
+
+## Amendment (2027-01-01): an explicit clear survives Laravel's middleware
+
+D2's explicit clear (`filter[name]=`) was read as an empty string only. Laravel's global `ConvertEmptyStringsToNull` cleans the query bag too, so in an application the key arrives holding null, and the table read that as an absent parameter and restored the default. A present key holding null or an empty string now means cleared, and an absent key still takes the default, the rule ADR-0098 already set for `group=`. A saved view and the session store the clear as an empty string, so neither brings the default back. Falsifiers: `tests/FilterSchemaTest.php` runs the query through the middleware, and `tests/TableSessionStateTest.php` reads the stored state and the restored page.

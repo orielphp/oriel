@@ -244,6 +244,13 @@ trait HasColumns
                 ));
             }
 
+            if ($column->isRowHeader || $column->isSticky) {
+                throw new InvalidArgumentException(sprintf(
+                    'The column "%s" is rowHeader() or sticky(), but this table declares layout columns: columns-layout mode draws no table cell to head a row and nothing to scroll sideways.',
+                    $column->key,
+                ));
+            }
+
             if ($column->declaresCellChromeAttributes()) {
                 throw new InvalidArgumentException(sprintf(
                     'The column "%s" sets extraHeaderAttributes() or extraCellAttributes(), but this table declares layout columns: columns-layout mode draws no heading row and no table cell, so the attributes would reach nothing.',

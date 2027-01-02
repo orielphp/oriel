@@ -1,0 +1,43 @@
+{
+    "type": "table",
+    "props": {
+        "id": "members",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name",
+                "rowHeader": true,
+                "sticky": true
+            },
+            {
+                "key": "role",
+                "label": "Role"
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace",
+                "role": "Owner"
+            },
+            {
+                "_key": "2",
+                "name": "Grace Hopper",
+                "role": "Admin"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results"
+        }
+    }
+}

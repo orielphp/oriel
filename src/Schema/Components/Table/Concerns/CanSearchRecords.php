@@ -20,8 +20,8 @@ use Oriel\Oriel\Schema\Support\RelationPath;
  * AND group, targets OR within a group, and splitSearchTerms() makes each word its own AND
  * group; the group keeps an OR from leaking past a scoped base query.
  *
- * Terms split on whitespace only, so a quoted phrase is not one word. Each target is resolved
- * on its own terms, not by the column's name.
+ * Terms split on whitespace, and a double-quoted phrase is one word, as in v5. Each target is
+ * resolved on its own terms, not by the column's name.
  */
 trait CanSearchRecords
 {
@@ -478,10 +478,27 @@ trait CanSearchRecords
             return [$term];
         }
 
-        $words = array_values(array_filter(preg_split('/\s+/', $term) ?: [], static fn (string $word): bool => $word !== ''));
+        return self::searchWords($term);
+    }
+
+    /**
+     * The one word rule a table and global search share. A backslash is an ordinary character, so
+     * it never hides a closing quote.
+     *
+     * @internal
+     *
+     * @return list<string>
+     */
+    public static function searchWords(string $term): array
+    {
+        $words = array_values(array_filter(
+            array_map(strval(...), str_getcsv((string) preg_replace('/\s+/', ' ', $term), separator: ' ', escape: '')),
+            static fn (string $word): bool => trim($word) !== '',
+        ));
 
         abort_if(count($words) > self::MAX_SEARCH_WORDS, 413);
 
-        return $words;
+        // Empty quotes hold no word, and no word would match every record.
+        return $words === [] && trim($term) !== '' ? [$term] : $words;
     }
 }

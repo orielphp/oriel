@@ -231,6 +231,31 @@ TextColumn::make('mrr')
     ->headerTooltip('Monthly recurring revenue, net of discounts')
 ```
 
+## Naming the row
+
+You may mark the column that names its row using the `rowHeader()` method. A screen reader then announces that cell with every other cell of the row. It helps most in a table of toggles or checkboxes:
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('name')
+    ->rowHeader()
+```
+
+## Keeping a column in view
+
+You may keep a column in view while the table scrolls sideways using the `sticky()` method. The column stays at the start edge:
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('name')
+    ->rowHeader()
+    ->sticky()
+```
+
+Mark one column, and declare it first. `sticky()` does not stop a reader moving the column. Call `fixed()` as well when the table has `reorderableColumns()`. A table of [layout columns](/tables/layout) refuses both `rowHeader()` and `sticky()`.
+
 ## Linking a cell
 
 You may turn a cell into a link using the `url()` method. Pass a string, where `{key}` stands for the row's key, or a closure that receives the row's `$record`. A closure that returns `null` leaves that row's cell unlinked. Pass `true` as the second argument, or call `openUrlInNewTab()`, to open the link in a new tab:
@@ -356,6 +381,8 @@ Every column type accepts these methods. Each type also has its own `make(string
 - `hiddenFrom(string|Closure|null $breakpoint)` Hides the column from a breakpoint upward.
 - `visibleFrom(string|Closure|null $breakpoint)` Hides the column below a breakpoint.
 - `fixed(bool|Closure $condition = true)` Pins the column in place when the table has `reorderableColumns()`.
+- `rowHeader(bool|Closure $condition = true)` Marks the cell that names its row for a screen reader.
+- `sticky(bool|Closure $condition = true)` Keeps the column in view while the table scrolls sideways.
 - `grow(bool|Closure $condition = true)` Lets the column fill free space beside its siblings inside a layout split. On by default.
 
 ### Size and alignment

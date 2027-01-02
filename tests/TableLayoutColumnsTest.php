@@ -191,6 +191,14 @@ it('refuses a fixed column inside a layout table', function () {
     ]))->toThrow(InvalidArgumentException::class, 'offers no reordering');
 });
 
+it('refuses a row header or a sticky column inside a layout table', function (TextColumn $column) {
+    expect(fn () => layoutTable([Split::make([$column, TextColumn::make('when')])]))
+        ->toThrow(InvalidArgumentException::class, 'draws no table cell to head a row');
+})->with([
+    'rowHeader()' => [fn (): TextColumn => TextColumn::make('title')->rowHeader()],
+    'sticky()' => [fn (): TextColumn => TextColumn::make('title')->sticky()],
+]);
+
 it('refuses reorderableColumns alongside layout columns, at serialization', function () {
     // Order-independent: reorderableColumns() may be called after columns(), so
     // the refusal cannot live in columns() alone.

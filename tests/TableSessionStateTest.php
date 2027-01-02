@@ -127,6 +127,19 @@ it('exposes v5\'s persist methods, each off by default and each chainable', func
         ->and($table->persistInSession(false)->persistsSortInSession())->toBeFalse();
 });
 
+it('remembers that a reader cleared a defaulted filter, rather than restoring the default', function (): void {
+    TssPage::$tables = fn (): array => [tssTable()->filters([SelectFilter::make('role')->options(['admin' => 'Admin'])->default('admin')])->persistInSession()];
+
+    $this->get('/tss?filter[role]=', TSS_INERTIA)->assertOk();
+    expect(tssState())->toBe(['filter' => ['role' => '']]);
+
+    $response = $this->get('/tss', TSS_INERTIA)->assertRedirect();
+    expect(urldecode((string) $response->headers->get('Location')))->toEndWith('filter[role]=');
+
+    $filter = $this->get($response->headers->get('Location'), TSS_INERTIA)->assertOk()->json('props.envelope.schema.children.0.props.filters.0');
+    expect($filter)->toHaveKey('hasDefault', true)->not->toHaveKey('value');
+});
+
 it('stores a family the URL carries and restores it through one redirect on a bare arrival', function (string $family, string $query, string $expected): void {
     TssPage::$tables = fn (): array => [tssTable()->persistInSession()];
 

@@ -58,6 +58,10 @@ final class Filter extends BaseFilter
     #[\Override]
     public function defaultValue(): mixed
     {
+        if ($this->hasSchema()) {
+            return $this->schemaDefaultState($this->schemaNodes());
+        }
+
         return $this->default === true ? true : null;
     }
 
@@ -70,8 +74,8 @@ final class Filter extends BaseFilter
     /**
      * A schema filter's application runs whenever the filter is declared, with whatever field
      * state survived the whitelist, as in v5: `apply()` gates on `$data['isActive'] ?? true` and a
-     * custom schema supplies no `isActive`, so the closure runs and guards its own blanks. That
-     * makes "when from is blank, use a default range" writable.
+     * custom schema supplies no `isActive`, so the closure runs and guards its own blanks. A
+     * starting value belongs on the field's default(), where the reader sees it and can clear it.
      */
     #[\Override]
     public function appliesWhenAbsent(): bool
@@ -155,7 +159,12 @@ final class Filter extends BaseFilter
         // A schema replaces the built-in control, so the type stays `base` and the client branches
         // on the schema's presence.
         if ($this->hasSchema()) {
-            $wire['schema'] = $this->schemaNodes();
+            $nodes = $this->schemaNodes();
+            $wire['schema'] = $nodes;
+
+            if ($this->schemaDefaultState($nodes) !== null) {
+                $wire['hasDefault'] = true;
+            }
         }
 
         return $this->withSharedWire($wire);

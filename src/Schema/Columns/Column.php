@@ -128,6 +128,10 @@ abstract class Column
 
     protected bool|Closure $fixed = false;
 
+    protected bool|Closure $rowHeader = false;
+
+    protected bool|Closure $sticky = false;
+
     protected bool|Closure $grow = true;
 
     protected string|Closure|null $width = null;
@@ -163,6 +167,16 @@ abstract class Column
      */
     public bool $isFixed {
         get => (bool) $this->evaluate($this->fixed);
+    }
+
+    /** Whether the column's cells head their rows, evaluated from a possibly Closure state. */
+    public bool $isRowHeader {
+        get => (bool) $this->evaluate($this->rowHeader);
+    }
+
+    /** Whether the column stays in view sideways, evaluated from a possibly Closure state. */
+    public bool $isSticky {
+        get => (bool) $this->evaluate($this->sticky);
     }
 
     /** The wire `type` discriminator: `text` (omitted) unless a subclass overrides the hook. */
@@ -448,6 +462,28 @@ abstract class Column
     }
 
     /**
+     * Marks the cell that names its row, so a screen reader announces it with every other cell of
+     * the row. v5 has no equivalent.
+     */
+    public function rowHeader(bool|Closure $condition = true): static
+    {
+        $this->rowHeader = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Keeps the column at the logical start edge while the table scrolls sideways. Presentation
+     * only, unlike fixed(), which is about the reader's column order. v5 has no equivalent.
+     */
+    public function sticky(bool|Closure $condition = true): static
+    {
+        $this->sticky = $condition;
+
+        return $this;
+    }
+
+    /**
      * Whether the column fills the free space beside its siblings inside a layout Split. Growing is
      * the default, as in v5, so only grow(false) reaches the wire. Outside a Split the flag is
      * inert, as columnSpan() is inside a Flex.
@@ -721,6 +757,14 @@ abstract class Column
 
         if ($this->isFixed) {
             $column['fixed'] = true;
+        }
+
+        if ($this->isRowHeader) {
+            $column['rowHeader'] = true;
+        }
+
+        if ($this->isSticky) {
+            $column['sticky'] = true;
         }
 
         $width = $this->evaluate($this->width);

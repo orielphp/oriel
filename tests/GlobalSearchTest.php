@@ -389,6 +389,15 @@ it('consults canGloballySearch on every request rather than caching the gate', f
         ->and($response->json('groups.0.label'))->toBe('Gs Gadgets');
 });
 
+it('reads a double-quoted phrase as one word, and empty quotes as no match', function () {
+    $titles = fn (string $term): array => array_column(GsWidgetResource::getGlobalSearchResults($term), 'title');
+
+    expect($titles('Widget Nova'))->toBe(['Nova Widget'])
+        ->and($titles('"Nova Widget"'))->toBe(['Nova Widget'])
+        ->and($titles('"Widget Nova"'))->toBe([])
+        ->and($titles('""'))->toBe([]);
+});
+
 it('refuses a search of more words than a table search accepts, and searches one at the limit', function () {
     $words = fn (int $count): string => implode(' ', array_fill(0, $count, 'Nova'));
 

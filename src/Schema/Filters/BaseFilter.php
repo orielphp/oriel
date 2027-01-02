@@ -321,14 +321,15 @@ abstract class BaseFilter
      * appliesWhenAbsent), as in v5.
      *
      * @param  array<array-key, mixed>  $raw
+     * @param  list<string>|null  $fields  The declared names, when a caller already holds the nodes.
      * @return array<string, mixed>|null
      */
-    private function parseSchemaState(array $raw): ?array
+    private function parseSchemaState(array $raw, ?array $fields = null): ?array
     {
         $state = [];
         $structured = $this->structuredSchemaFields();
 
-        foreach ($this->schemaFieldNames() as $field) {
+        foreach ($fields ?? $this->schemaFieldNames() as $field) {
             $value = $raw[$field] ?? null;
 
             // A structured owner claims its children's names too. A compound field serializes its
@@ -402,7 +403,7 @@ abstract class BaseFilter
      */
     public function schemaFieldNames(): array
     {
-        return self::gatherFieldNames($this->schemaNodes());
+        return array_map(strval(...), array_keys(self::gatherFieldDefaults($this->schemaNodes())));
     }
 
     /**
@@ -455,19 +456,35 @@ abstract class BaseFilter
     }
 
     /**
-     * @param  list<array<string, mixed>>  $nodes
-     * @return list<string>
+     * What the schema's fields declare with default(), through the whitelist a request value
+     * passes, or null when none does.
+     *
+     * @param  list<array<string, mixed>>  $nodes  The schema's serialized nodes.
+     * @return array<string, mixed>|null
      */
-    private static function gatherFieldNames(array $nodes): array
+    protected function schemaDefaultState(array $nodes): ?array
     {
-        $names = [];
+        $defaults = self::gatherFieldDefaults($nodes);
+
+        return $this->parseSchemaState($defaults, array_map(strval(...), array_keys($defaults)));
+    }
+
+    /**
+     * Every field under its name, null where it declares no default.
+     *
+     * @param  list<array<string, mixed>>  $nodes
+     * @return array<array-key, mixed>
+     */
+    private static function gatherFieldDefaults(array $nodes): array
+    {
+        $defaults = [];
 
         foreach ($nodes as $node) {
             $props = $node['props'] ?? [];
             $name = is_array($props) ? ($props['name'] ?? null) : null;
 
-            if (is_string($name) && $name !== '' && ! in_array($name, $names, true)) {
-                $names[] = $name;
+            if (is_string($name) && $name !== '') {
+                $defaults += [$name => $props['default'] ?? null];
             }
 
             $children = $node['children'] ?? null;
@@ -485,14 +502,10 @@ abstract class BaseFilter
                 }
             }
 
-            foreach (self::gatherFieldNames($nested) as $nestedName) {
-                if (! in_array($nestedName, $names, true)) {
-                    $names[] = $nestedName;
-                }
-            }
+            $defaults += self::gatherFieldDefaults($nested);
         }
 
-        return $names;
+        return $defaults;
     }
 
     /**
@@ -620,7 +633,8 @@ abstract class BaseFilter
      */
     protected function withSharedWire(array $wire): array
     {
-        if ($this->defaultValue() !== null) {
+        // A schema's marker is written beside its nodes, which are not built twice.
+        if (! $this->hasSchema() && $this->defaultValue() !== null) {
             $wire['hasDefault'] = true;
         }
 

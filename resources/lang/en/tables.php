@@ -151,6 +151,7 @@ return [
     'toggle_row_details' => 'Details',
     'edit_column_not_editable' => 'The column ":column" is not editable.',
     'edit_value_not_allowed' => 'That value is not one of the available options.',
+    'edit_value_malformed' => 'The :attribute is missing or not valid.',
     // Record reordering. Record-scoped keys of their own, deliberately not the reorder_* pair
     // above, which belongs to the column reorder. Two things differ and both are load bearing for
     // a screen reader: the column copy says "use arrow keys to move" about a left/right run where

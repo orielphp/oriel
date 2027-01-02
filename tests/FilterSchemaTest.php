@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -64,17 +65,20 @@ function publishedRange(): Filter
                 DatePicker::make('to')->label('To'),
             ]),
         ])
-        ->query(function (Builder $query, array $data): Builder {
-            if (($data['from'] ?? null) !== null) {
-                $query = $query->whereDate('published_on', '>=', $data['from']);
-            }
+        ->query(publishedRangeQuery(...));
+}
 
-            if (($data['to'] ?? null) !== null) {
-                $query = $query->whereDate('published_on', '<=', $data['to']);
-            }
+function publishedRangeQuery(Builder $query, array $data): Builder
+{
+    if (($data['from'] ?? null) !== null) {
+        $query = $query->whereDate('published_on', '>=', $data['from']);
+    }
 
-            return $query;
-        });
+    if (($data['to'] ?? null) !== null) {
+        $query = $query->whereDate('published_on', '<=', $data['to']);
+    }
+
+    return $query;
 }
 
 function schemaFilterTitles(Table $table, string $query): array
@@ -349,4 +353,56 @@ describe('a compound field in a filter schema', function (): void {
 
         expect($parse->invoke($filter, ['from' => '2026-06-01']))->toBe(['from' => '2026-06-01']);
     });
+});
+
+describe('a field default in a filter schema', function (): void {
+    $table = fn (): Table => schemaFilterTable([
+        Filter::make('published')
+            ->schema([
+                Grid::make()->schema([
+                    DatePicker::make('from')->default('2026-02-01'),
+                    DatePicker::make('to')->default(fn (): string => '2026-04-01'),
+                ]),
+            ])
+            ->query(publishedRangeQuery(...)),
+    ]);
+
+    // Through the middleware every Laravel application runs, which turns `filter[published]=` into
+    // a present key holding null.
+    $drawn = function (string $query) use ($table): array {
+        $request = Request::create('/posts?'.$query);
+        (new ConvertEmptyStringsToNull)->handle($request, fn () => null);
+        app()->instance('request', $request);
+
+        $props = $table()->toNode()['props'];
+
+        return [array_column($props['rows'], 'title'), $props['filters'][0]['value'] ?? null];
+    };
+
+    it('filters by the defaults and shows them in the form while nobody touched it', function () use ($table, $drawn): void {
+        expect($drawn(''))->toBe([['Beta'], ['from' => '2026-02-01', 'to' => '2026-04-01']])
+            ->and($table()->toNode()['props']['filters'][0]['hasDefault'])->toBeTrue()
+            ->and(schemaFilterTable([publishedRange()])->toNode()['props']['filters'][0])->not->toHaveKey('hasDefault');
+    });
+
+    it('applies nothing once the reader cleared the form', function () use ($drawn): void {
+        expect($drawn('filter[published]='))->toBe([['Alpha', 'Beta', 'Gamma'], null])
+            ->and($drawn('filter[published][from]=&filter[published][to]='))->toBe([['Alpha', 'Beta', 'Gamma'], null]);
+    });
+
+    it('reads a form the reader touched whole, a field left out being blank', function () use ($drawn): void {
+        expect($drawn('filter[published][to]=2026-04-01'))->toBe([['Alpha', 'Beta'], ['to' => '2026-04-01']])
+            ->and($drawn('filter[published][from]=2026-02-01&filter[published][to]='))->toBe([['Beta', 'Gamma'], ['from' => '2026-02-01']]);
+    });
+});
+
+it('clears a defaulted select after Laravel has turned the empty value into null', function (): void {
+    $request = Request::create('/posts?filter[title]=');
+    (new ConvertEmptyStringsToNull)->handle($request, fn () => null);
+
+    $table = schemaFilterTable([SelectFilter::make('title')->options(['Alpha' => 'Alpha'])->default('Alpha')]);
+
+    expect($request->query())->toBe(['filter' => ['title' => null]])
+        ->and($table->filteredQuery($request)->count())->toBe(3)
+        ->and($table->filteredQuery(Request::create('/posts'))->count())->toBe(1);
 });

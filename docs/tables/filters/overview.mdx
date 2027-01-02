@@ -449,7 +449,27 @@ Filter::make('registered')
 
 The closure receives the fields as `$data` (and as `$state`, the same array), keyed by field name. Blank fields are left out, so the state above is `['from' => '2026-02-01']` when only the first date is set. Each field reaches the URL under its own name, so `?filter[registered][from]=2026-02-01` is the shareable form.
 
-A form filter's closure runs on every request, including when no field has a value. So you may write "when the range is blank, use a default one". A closure that should do nothing without input must return early.
+A form filter's closure runs on every request, including when no field has a value. A closure that should do nothing without input must return early.
+
+To start the filter with a value, give the field a `default()`. The form then shows it and the query receives it, until the reader changes or clears the form:
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Filters\Filter;
+
+Filter::make('recent')
+    ->schema([
+        DatePicker::make('from')
+            ->label('From')
+            ->default(fn (): string => now()->subWeek()->toDateString()),
+    ])
+    ->query(fn (Builder $query, array $data): Builder => isset($data['from'])
+        ? $query->whereDate('created_at', '>=', $data['from'])
+        : $query)
+```
+
+A form is read whole. Once the URL carries any of its fields, a field it leaves out is blank and does not return to its default. Do not replace a blank value with a default inside the closure, because the reader then sees an empty form over a narrowed table and cannot clear it.
 
 `schema()` works only on `Filter`, because a select or ternary applies itself by reading its own state. `default()` cannot be combined with `schema()`, because each field declares its own default. Both throw an `InvalidArgumentException`.
 
@@ -529,7 +549,7 @@ Each filter's state travels in the URL under its own name and field, so a filter
 - A plain `Filter` uses `isActive`: `?filter[recent][isActive]=1`.
 - A filter with a form uses its field names: `?filter[registered][from]=2026-02-01`.
 
-The table ignores anything it did not declare. It drops a filter key you never registered, and a value that is not one of a select's declared options. In a multiple select the unknown members drop and the valid rest still applies. A filter takes its default, or applies nothing, when none of its state is valid.
+The table ignores anything it did not declare. It drops a filter key you never registered, and a value that is not one of a select's declared options. In a multiple select the unknown members drop and the valid rest still applies. A filter takes its default, or applies nothing, when none of its state is valid. A filter with a form never returns to its defaults once the URL names it.
 
 ## Seeing and removing active filters
 

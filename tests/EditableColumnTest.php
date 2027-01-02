@@ -890,8 +890,18 @@ describe('CheckboxColumn and the editable name (ADR-0094)', function (): void {
             ->toThrow(InvalidArgumentException::class, 'cannot take part in a form submission');
     });
 
-    it('refuses a non boolean post on a toggle and a checkbox that declare no rules, as v5 does', function (): void {
+    it('refuses a non boolean or blank post on a toggle and a checkbox, whatever their rules say', function (): void {
         $row = ['_key' => '1', 'done' => false];
+
+        foreach ([ToggleColumn::make('done'), CheckboxColumn::make('done'), ToggleColumn::make('done')->rules([]), CheckboxColumn::make('done')->rules([])] as $column) {
+            $table = Table::make('tasks')->columns([$column->updateStateUsing('/cell')])->records([$row]);
+
+            foreach ([null, '', ' ', [], ['x']] as $value) {
+                expect(fn () => $table->validateEdit('done', $value, $row))->toThrow(ValidationException::class, 'The Done is missing or not valid.');
+            }
+
+            expect($table->validateEdit('done', false, $row))->toBeFalse();
+        }
 
         foreach ([ToggleColumn::make('done'), CheckboxColumn::make('done')] as $column) {
             $table = Table::make('tasks')->columns([$column->updateStateUsing('/cell')])->records([$row]);
@@ -900,8 +910,7 @@ describe('CheckboxColumn and the editable name (ADR-0094)', function (): void {
                 expect(fn () => $table->validateEdit('done', $value, $row))->toThrow(ValidationException::class);
             }
 
-            expect($table->validateEdit('done', true, $row))->toBeTrue()
-                ->and($table->validateEdit('done', null, $row))->toBeNull();
+            expect($table->validateEdit('done', true, $row))->toBeTrue();
         }
     });
 

@@ -19,6 +19,16 @@ it('wraps the heading only when asked, and independently of the cell', function 
         ->and(TextColumn::make('title')->wrapHeader()->toArray())->not->toHaveKey('wrap');
 });
 
+it('marks a row header and a sticky column only when asked, each on its own', function () {
+    $plain = TextColumn::make('title')->toArray();
+
+    expect(TextColumn::make('title')->rowHeader()->toArray())->toBe([...$plain, 'rowHeader' => true])
+        ->and(TextColumn::make('title')->sticky()->toArray())->toBe([...$plain, 'sticky' => true])
+        ->and(TextColumn::make('title')->rowHeader(false)->sticky(fn (): bool => false)->toArray())->toBe($plain)
+        ->and(ToggleColumn::make('title')->rowHeader(fn (): bool => true)->sticky()->toArray())
+        ->toMatchArray(['rowHeader' => true, 'sticky' => true]);
+});
+
 it('carries a heading tooltip beside the cell tooltip rather than instead of it', function () {
     $column = TextColumn::make('title')
         ->tooltip('The value')

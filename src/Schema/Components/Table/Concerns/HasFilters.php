@@ -376,8 +376,10 @@ trait HasFilters
 
     /**
      * A `filter[key]` counts only when the key is declared and its field-keyed state passes the
-     * filter's vocabulary; anything else is dropped. Absence takes the default; `filter[key]=` (a
-     * string) means explicitly cleared. A scalar `filter[status]=active` is not field-keyed and is
+     * filter's vocabulary; anything else is dropped. Absence takes the default; `filter[key]=`
+     * means explicitly cleared, and arrives as null once Laravel's ConvertEmptyStringsToNull has
+     * cleaned the query. A filter's own form is read whole, as in v5: a field the URL leaves out
+     * is blank, never its default. A scalar `filter[status]=active` is not field-keyed and is
      * dropped.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string.
@@ -407,14 +409,17 @@ trait HasFilters
         $applied = [];
 
         foreach ($this->filters as $filter) {
-            $parameter = $raw[$filter->name()] ?? null;
+            $parameter = $raw[$filter->name()] ?? '';
 
-            if ($parameter === '') {
+            if ($parameter === '' && array_key_exists($filter->name(), $raw)) {
                 continue;
             }
 
             $value = is_array($parameter) ? $filter->parseState($parameter) : null;
-            $value ??= $filter->defaultValue();
+
+            if (! is_array($parameter) || ! $filter->hasSchema()) {
+                $value ??= $filter->defaultValue();
+            }
 
             if ($value !== null) {
                 $applied[$filter->name()] = $value;

@@ -47,7 +47,7 @@ final class ProjectResource extends Resource
 }
 ```
 
-A term is split on whitespace and each word must match, so `nova platform` finds records matching both words, not either. A word may match any of the searchable attributes. Quoted phrases are not supported, and a term of more than 50 words is refused with a 413 response. A typed `%` or `_` is matched literally, so `%` finds records containing a percent sign.
+A term is split on whitespace and each word must match, so `nova platform` finds records matching both words, not either. A word may match any of the searchable attributes. Double quotes keep several words together, so `"nova platform"` finds only that exact text. A term of more than 50 words is refused with a 413 response. A typed `%` or `_` is matched literally, so `%` finds records containing a percent sign.
 
 On PostgreSQL, whose `like` is case sensitive, the search folds case, as a table's search does. Set `$isGlobalSearchForcedCaseInsensitive` to `true` to fold on every driver, or to `false` to never fold:
 

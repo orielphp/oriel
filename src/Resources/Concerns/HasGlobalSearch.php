@@ -241,16 +241,12 @@ trait HasGlobalSearch
 
     /**
      * v5 splits global search terms too, by default. Reused from the table's search so a table and
-     * the palette cannot disagree about what two words mean. A quoted phrase is not supported.
+     * the palette cannot disagree about what two words, or a quoted phrase, mean.
      *
      * @return list<string>
      */
     protected static function splitGlobalSearchTerms(string $search): array
     {
-        $words = array_values(array_filter(preg_split('/\s+/', $search) ?: [], static fn (string $word): bool => $word !== ''));
-
-        abort_if(count($words) > Table::MAX_SEARCH_WORDS, 413);
-
-        return $words;
+        return Table::searchWords($search);
     }
 }
